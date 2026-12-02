@@ -1,0 +1,23 @@
+# Supabase local CLI configuration (reference only for Supabase CLI workflows)
+project_id = "farmer-to-market"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 100
+
+[db]
+port = 54322
+major_version = 16
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:8000"
+enable_signup = true
+jwt_expiry = 3600
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "FPO Operator Dashboard" %}{% endblock %}
+{% block content %}
+<h1>{% trans "FPO / Farmer Group Dashboard" %}</h1>
+<p class="small muted">{% trans "An FPO operator can act for a farmer only when the farmer explicitly grants consent for that scope." %}</p>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Create Farmer Group" %}</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_group">
+      <div class="field"><label>{% trans "Group / FPO Name" %}</label><input type="text" name="name" required></div>
+      <div class="field"><label>{% trans "District" %}</label><input type="text" name="district" required></div>
+      <div class="field"><label>{% trans "State" %}</label><input type="text" name="state" required></div>
+      <button type="submit" class="btn btn-primary">{% trans "Create Group" %}</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Request Farmer Authorisation" %}</h2>
+    {% if groups %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="request_auth">
+        <div class="field">
+          <label>{% trans "Group" %}</label>
+          <select name="group_id">{% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="field"><label>{% trans "Farmer Username" %}</label><input type="text" name="farmer_username" required></div>
+        <div class="field">
+          <label>{% trans "Scope" %}</label>
+          <select name="scope">
+            <option value="manage_listings">{% trans "Manage Produce Listings" %}</option>
+            <option value="respond_offers">{% trans "Respond to Offers" %}</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">{% trans "Send Authorisation Request" %}</button>
+      </form>
+    {% else %}
+      <p class="muted small">{% trans "Create a group first before inviting farmers." %}</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>{% trans "Authorised Farmers & Listings" %}</h2>
+  <div class="actions" style="margin-bottom:1rem">
+    <a class="btn btn-primary" href="/farmer/listings/new/">{% trans "Create Listing for Authorised Farmer" %}</a>
+    <a class="btn btn-secondary" href="/farmer/offers/">{% trans "Review Farmer Offers" %}</a>
+  </div>
+  {% for a in authorisations %}
+    <div style="border-bottom:1px solid var(--border);padding:0.45rem 0">
+      <strong>{{ a.farmer_name }} ({{ a.farmer_username }})</strong> · {{ a.group_name }} · {{ a.scope }} {% include "_badge.html" with status=a.status %}
+    </div>
+  {% empty %}
+    <p class="muted small">{% trans "No authorisations recorded yet." %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Offer Negotiation" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/buyer/offers/">← {% trans "My Offers" %}</a></div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h1>{{ offer|crop_name }} ({{ offer.district }})</h1>
+    {% include "_badge.html" with status=offer.status %}
+  </div>
+  <p class="small muted">v{{ offer.current_version }} · {% trans "Awaiting" %}: {{ offer.awaiting }}</p>
+
+  {% with v=offer.latest econ=offer.latest.economics %}
+  <dl class="kv">
+    <dt>{% trans "Quantity" %}</dt><dd>{{ v.quantity }} {{ v.rate_unit_id }}</dd>
+    <dt>{% trans "Rate" %}</dt><dd>{{ v.rate_paise|paise }}</dd>
+    <dt>{% trans "Gross" %}</dt><dd>{{ econ.gross_paise|paise }}</dd>
+    <dt>{% trans "Farmer Transport & Deductions" %}</dt><dd>-{{ econ.total_deductions_paise|paise }}</dd>
+    <dt class="total">{% trans "Estimated Farmer Net" %}</dt><dd class="total">{{ econ.net_paise|paise }}</dd>
+    <dt>{% trans "Payment" %}</dt><dd>{{ v.payment_method }} · {{ v.payment_due_days }} {% trans "days" %}</dd>
+    <dt>{% trans "Expires" %}</dt><dd>{{ v.expires_at|date:"Y-m-d H:i" }} UTC</dd>
+  </dl>
+  {% endwith %}
+
+  {% if offer.status in "pending,countered" %}
+    <form method="post" style="margin-top:1rem">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="withdraw">
+      <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Withdraw this offer?')">{% trans "Withdraw Offer" %}</button>
+    </form>
+  {% endif %}
+</div>
+
+{% if can_act %}
+  <div class="card">
+    <h2>{% trans "Respond with New Offer Version" %}</h2>
+    <form method="post" data-offer-calc>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="counter">
+      <input type="hidden" name="rate_unit_id" value="{{ offer.latest.rate_unit_id }}">
+      <div class="grid grid-2">
+        <div class="field"><label>{% trans "Quantity" %}</label><input type="number" step="0.001" name="quantity" value="{{ offer.latest.quantity }}" required></div>
+        <div class="field"><label>{% trans "Rate (INR)" %}</label><input type="number" step="0.01" name="rate_rupees" required></div>
+        <div class="field"><label>{% trans "Delivery" %}</label><select name="delivery_responsibility">{% for d in delivery_options %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{% trans "Transport Payer" %}</label><select name="transport_payer"><option value="buyer">buyer</option><option value="farmer">farmer</option></select></div>
+        <div class="field"><label>{% trans "Transport Cost (INR)" %}</label><input type="number" step="0.01" name="transport_cost_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Commission (INR)" %}</label><input type="number" step="0.01" name="commission_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Other Deductions (INR)" %}</label><input type="number" step="0.01" name="other_deductions_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Payment Method" %}</label><select name="payment_method">{% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{% trans "Payment Due Days" %}</label><input type="number" min="0" max="90" name="payment_due_days" value="2"></div>
+        <div class="field"><label>{% trans "Valid For (hours)" %}</label><input type="number" min="1" max="720" name="expires_in_hours" value="48"></div>
+      </div>
+      <div class="alert alert-info-blue" data-calc-output></div>
+      <button type="submit" class="btn btn-primary">{% trans "Send Counter-Offer" %}</button>
+    </form>
+  </div>
+{% endif %}
+
+<div class="card">
+  <h2>{% trans "Version History" %}</h2>
+  {% for v in offer.versions %}
+    <div style="border-bottom:1px solid var(--border);padding:0.45rem 0">
+      <strong>v{{ v.version }}</strong> ({{ v.proposed_by_side }}) · {{ v.quantity }} @ {{ v.rate_paise|paise }} · {% trans "Net" %}: {{ v.economics.net_paise|paise }}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

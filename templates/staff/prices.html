@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Price Data Management" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Market Price Sources, Entry & CSV Import" %}</h1>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Register Price Source" %}</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_source">
+      <div class="field"><label>{% trans "Source Name" %}</label><input type="text" name="name" required></div>
+      <div class="field"><label>{% trans "Licence / Permission Notes" %}</label><input type="text" name="licence_notes" required></div>
+      <div class="field"><label>{% trans "Retrieval Method" %}</label><input type="text" name="retrieval_method" required placeholder="Manual entry / Authorised bulletin"></div>
+      <div class="field"><label>{% trans "Reference URL / Doc" %}</label><input type="text" name="reference"></div>
+      <div class="check-row"><input id="id_demo" type="checkbox" name="is_demo" value="1"><label for="id_demo">{% trans "Mark as DEMO / Sample Data" %}</label></div>
+      <button type="submit" class="btn btn-secondary">{% trans "Add Source" %}</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Add Single Price Record" %}</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_price">
+      <div class="field"><label>{% trans "Source" %}</label><select name="source_id" required>{% for s in sources %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+      <div class="grid grid-2">
+        <div class="field"><label>{% trans "Crop" %}</label><select name="crop_id">{% for c in crops %}<option value="{{ c.id }}">{{ c.name_en }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{% trans "Market" %}</label><select name="market_id">{% for m in markets %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{% trans "Observed Date" %}</label><input type="date" name="observed_on" required></div>
+        <div class="field"><label>{% trans "Unit" %}</label><select name="unit_id">{% for u in units %}<option value="{{ u.id }}">{{ u.name_en }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{% trans "Min Price (INR)" %}</label><input type="number" step="0.01" name="min_price"></div>
+        <div class="field"><label>{% trans "Modal Price (INR)" %}</label><input type="number" step="0.01" name="modal_price"></div>
+        <div class="field"><label>{% trans "Max Price (INR)" %}</label><input type="number" step="0.01" name="max_price"></div>
+        <div class="field"><label>{% trans "Note" %}</label><input type="text" name="note"></div>
+      </div>
+      <button type="submit" class="btn btn-primary">{% trans "Save Price Record" %}</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>{% trans "Manual CSV Bulk Import" %}</h2>
+  <p class="small muted">Header: <code>crop_id,market_id,observed_on,unit_id,min_price,modal_price,max_price,variety_id,grade_id,note</code></p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="import_csv">
+    <div class="field"><label>{% trans "Source" %}</label><select name="source_id" required>{% for s in sources %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>{% trans "CSV Content" %}</label><textarea name="csv_text" required></textarea></div>
+    <button type="submit" class="btn btn-secondary">{% trans "Import CSV" %}</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>{% trans "Active Price Records" %}</h2>
+  {% for p in recent_prices %}
+    <div style="border-bottom:1px solid var(--border);padding:0.5rem 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem">
+      <div class="small">
+        <strong>{{ p.crop_name_en }}</strong> @ {{ p.market_name }} ({{ p.observed_on }}) —
+        Modal: {{ p.modal_paise|paise }} / {{ p.unit_id }} · {{ p.source_name }}
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="retract">
+        <input type="hidden" name="price_id" value="{{ p.id }}">
+        <input type="hidden" name="note" value="Retracted by staff">
+        <button type="submit" class="btn btn-danger btn-sm">{% trans "Retract" %}</button>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

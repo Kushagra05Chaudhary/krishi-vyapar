@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "My Offers" %}{% endblock %}
+{% block content %}
+<h1>{% trans "My Submitted Offers" %}</h1>
+{% for o in offers %}
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>{{ o|crop_name }} ({{ o.district }})</strong>
+      {% include "_badge.html" with status=o.status %}
+    </div>
+    {% if o.latest %}
+      <p class="small">v{{ o.current_version }} · {{ o.latest.quantity }} × {{ o.latest.rate_paise|paise }} · {% trans "Awaiting" %}: {{ o.awaiting }}</p>
+    {% endif %}
+    <a class="btn btn-sm btn-primary" href="/buyer/offers/{{ o.id }}/">{% trans "Open Offer" %}</a>
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No offers submitted yet." %}</p></div>
+{% endfor %}
+{% endblock %}

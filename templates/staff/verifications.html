@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Verification Queue" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Manual Verification Queue" %}</h1>
+<div class="actions" style="margin-bottom:1rem">
+  {% for s in states %}
+    <a class="btn btn-sm {% if status_filter == s %}btn-primary{% else %}btn-secondary{% endif %}" href="?status={{ s }}">{{ s|title }}</a>
+  {% endfor %}
+</div>
+{% for u in queue %}
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>{{ u.display_name }} ({{ u.username }}) — {{ u.role|role_label }}</strong>
+      {% include "_badge.html" with status=u.verification_status %}
+    </div>
+    <form method="post" class="actions" style="align-items:flex-end">
+      {% csrf_token %}
+      <input type="hidden" name="subject_uid" value="{{ u.uid }}">
+      <div style="flex:1;min-width:200px"><label class="small">{% trans "Reason / Notes" %}</label><input type="text" name="reason" placeholder="{% trans 'Required for reject / more_info / suspend' %}"></div>
+      <button type="submit" name="status" value="approved" class="btn btn-primary btn-sm">{% trans "Approve" %}</button>
+      <button type="submit" name="status" value="more_info" class="btn btn-secondary btn-sm">{% trans "More Info" %}</button>
+      <button type="submit" name="status" value="rejected" class="btn btn-danger btn-sm">{% trans "Reject" %}</button>
+    </form>
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No users in this queue." %}</p></div>
+{% endfor %}
+{% endblock %}

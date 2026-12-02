@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Create Account" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:0 auto">
+  <h1>{% trans "Create Your Account" %}</h1>
+  <p class="muted small">{% trans "No SMS OTP or document upload required." %}</p>
+  <form method="post" data-persist-draft>
+    {% csrf_token %}
+    <div class="field">
+      <label for="id_role">{% trans "I am registering as" %}</label>
+      <select id="id_role" name="role" required>
+        {% for code, label in role_choices %}
+          <option value="{{ code }}" {% if form_data.role == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.role %}<div class="field-error">{{ errors.role|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label for="id_display_name">{% trans "Full Name" %}</label>
+      <input id="id_display_name" type="text" name="display_name" value="{{ form_data.display_name|default:'' }}" required>
+      {% if errors.display_name %}<div class="field-error">{{ errors.display_name|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label for="id_username">{% trans "Username" %}</label>
+      <input id="id_username" type="text" name="username" value="{{ form_data.username|default:'' }}" required>
+      <div class="hint">{% trans "3-30 lowercase letters, numbers, dots, or underscores." %}</div>
+      {% if errors.username %}<div class="field-error">{{ errors.username|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label for="id_email">{% trans "Email Address" %}</label>
+      <input id="id_email" type="email" name="email" value="{{ form_data.email|default:'' }}" required>
+      {% if errors.email %}<div class="field-error">{{ errors.email|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label for="id_password">{% trans "Password" %}</label>
+      <input id="id_password" type="password" name="password" minlength="10" required>
+      <div class="hint">{% trans "At least 10 characters; not only numbers." %}</div>
+      {% if errors.password %}<div class="field-error">{{ errors.password|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label for="id_language">{% trans "Preferred Language" %}</label>
+      <select id="id_language" name="language">
+        {% for code, label in supported_languages %}
+          <option value="{{ code }}" {% if form_data.language == code or current_lang == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="check-row">
+      <input id="id_terms" type="checkbox" name="consent_terms" required>
+      <label for="id_terms" style="font-weight:500">{% trans "I accept the" %} <a href="/terms/" target="_blank">{% trans "Terms of Use" %}</a>.</label>
+    </div>
+    <div class="check-row">
+      <input id="id_privacy" type="checkbox" name="consent_privacy" required>
+      <label for="id_privacy" style="font-weight:500">{% trans "I accept the" %} <a href="/privacy/" target="_blank">{% trans "Privacy Notice" %}</a>.</label>
+    </div>
+    {% if errors.consent %}<div class="field-error">{{ errors.consent|join:", " }}</div>{% endif %}
+    <div class="actions">
+      <button type="submit" class="btn btn-primary btn-block">{% trans "Create Account" %}</button>
+    </div>
+  </form>
+  <p class="small muted" style="margin-top:1rem">{% trans "Already have an account?" %} <a href="/auth/login/">{% trans "Sign in" %}</a></p>
+</div>
+{% endblock %}

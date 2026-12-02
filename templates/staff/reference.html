@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Reference Data" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Crops, Markets & Units Reference Data" %}</h1>
+<div class="grid grid-3">
+  <div class="card">
+    <h2>{% trans "Add / Update Crop" %}</h2>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="crop">
+      <div class="field"><label>ID</label><input type="text" name="id" required placeholder="barley"></div>
+      <div class="field"><label>English</label><input type="text" name="name_en" required></div>
+      <div class="field"><label>Hindi</label><input type="text" name="name_hi"></div>
+      <div class="field"><label>Punjabi</label><input type="text" name="name_pa"></div>
+      <div class="field"><label>Synonyms</label><input type="text" name="synonyms"></div>
+      <button type="submit" class="btn btn-primary btn-sm">{% trans "Save Crop" %}</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>{% trans "Add / Update Market" %}</h2>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="market">
+      <div class="field"><label>ID</label><input type="text" name="id" required placeholder="jalandhar_mandi"></div>
+      <div class="field"><label>Name</label><input type="text" name="name" required></div>
+      <div class="field"><label>District</label><input type="text" name="district" required></div>
+      <div class="field"><label>State</label><input type="text" name="state" required></div>
+      <button type="submit" class="btn btn-primary btn-sm">{% trans "Save Market" %}</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>{% trans "Add / Update Unit" %}</h2>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="unit">
+      <div class="field"><label>ID</label><input type="text" name="id" required placeholder="crate_20kg"></div>
+      <div class="field"><label>English</label><input type="text" name="name_en" required></div>
+      <div class="field"><label>kg factor</label><input type="number" step="0.0001" name="kg_factor" required></div>
+      <button type="submit" class="btn btn-primary btn-sm">{% trans "Save Unit" %}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

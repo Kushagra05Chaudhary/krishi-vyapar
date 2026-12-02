@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Dispute" %} — {{ dispute.order_reference }}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/orders/{{ dispute.order_id }}/">← {% trans "Order" %}</a></div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h1>{% trans "Dispute" %}: {{ dispute.order_reference }} ({{ dispute.category }})</h1>
+    {% include "_badge.html" with status=dispute.status %}
+  </div>
+  <p>{{ dispute.description }}</p>
+  {% if dispute.resolution %}
+    <div class="alert alert-info-blue"><strong>{% trans "Resolution" %}:</strong> {{ dispute.resolution }}</div>
+  {% endif %}
+  <h2>{% trans "Written Evidence Notes" %}</h2>
+  <p class="small muted">{% trans "File uploads are disabled in this MVP; record timestamped written notes here." %}</p>
+  {% for n in dispute.notes %}
+    <div style="border-bottom:1px solid var(--border);padding:0.5rem 0">
+      <strong>{{ n.author_name }}</strong> ({{ n.author_role|role_label }}) · <span class="muted small">{{ n.created_at|date:"Y-m-d H:i" }}</span>
+      <p style="margin:0.25rem 0 0">{{ n.body }}</p>
+    </div>
+  {% empty %}
+    <p class="muted small">{% trans "No notes yet." %}</p>
+  {% endfor %}
+  <form method="post" style="margin-top:1rem">
+    {% csrf_token %}
+    <div class="field"><label>{% trans "Add Written Note" %}</label><textarea name="body" required></textarea></div>
+    <button type="submit" class="btn btn-secondary">{% trans "Add Note" %}</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Transporter Profile" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/transporter/dashboard/">← {% trans "Dashboard" %}</a></div>
+<div class="card" style="max-width:560px">
+  <h1>{% trans "Transporter Profile" %}</h1>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field"><label>{% trans "Full Name" %}</label><input type="text" name="full_name" value="{{ profile.full_name|default:app_user.display_name }}" required></div>
+    <div class="field"><label>{% trans "Vehicle Type" %}</label><input type="text" name="vehicle_type" value="{{ profile.vehicle_type|default:'' }}"></div>
+    <div class="field"><label>{% trans "District" %}</label><input type="text" name="district" value="{{ profile.district|default:'' }}" required></div>
+    <div class="field"><label>{% trans "State" %}</label><input type="text" name="state" value="{{ profile.state|default:'' }}" required></div>
+    <div class="field"><label>{% trans "Contact Phone" %}</label><input type="text" name="contact_phone" value="{{ profile.contact_phone|default:'' }}"></div>
+    <button type="submit" class="btn btn-primary">{% trans "Save Profile" %}</button>
+  </form>
+</div>
+{% endblock %}

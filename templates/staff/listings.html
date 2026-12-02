@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Listing Moderation" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Listing Moderation & Reports" %}</h1>
+
+<div class="card">
+  <h2>{% trans "Open User Reports" %}</h2>
+  {% for r in reports %}
+    <div style="border-bottom:1px solid var(--border);padding:0.6rem 0">
+      <strong>{{ r.crop_id }} ({{ r.district }})</strong> · {% include "_badge.html" with status=r.listing_status %}
+      <p class="small">{{ r.reason }}</p>
+      <form method="post" class="actions">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="decide_report">
+        <input type="hidden" name="report_id" value="{{ r.id }}">
+        <input type="text" name="note" placeholder="{% trans 'Decision note' %}" style="max-width:260px">
+        <button type="submit" name="decision" value="actioned" class="btn btn-primary btn-sm">{% trans "Mark Actioned" %}</button>
+        <button type="submit" name="decision" value="dismissed" class="btn btn-secondary btn-sm">{% trans "Dismiss" %}</button>
+      </form>
+    </div>
+  {% empty %}
+    <p class="muted small">{% trans "No open listing reports." %}</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>{% trans "Listings Queue" %}</h2>
+  {% for l in queue %}
+    <div style="border-bottom:1px solid var(--border);padding:0.6rem 0">
+      <strong>{{ l.crop_id }}</strong> ({{ l.quantity }} {{ l.unit_id }}, {{ l.district }}) · {% include "_badge.html" with status=l.status %} · Reports: {{ l.open_reports }}
+      <form method="post" class="actions">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="moderate_listing">
+        <input type="hidden" name="listing_id" value="{{ l.id }}">
+        <input type="text" name="reason" placeholder="{% trans 'Moderation reason' %}" required style="max-width:260px">
+        <button type="submit" name="target" value="active" class="btn btn-primary btn-sm">{% trans "Approve / Active" %}</button>
+        <button type="submit" name="target" value="paused" class="btn btn-secondary btn-sm">{% trans "Pause" %}</button>
+        <button type="submit" name="target" value="rejected" class="btn btn-danger btn-sm">{% trans "Reject" %}</button>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

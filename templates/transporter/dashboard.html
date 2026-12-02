@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Transporter Dashboard" %}{% endblock %}
+{% block content %}
+<div class="card card-alt">
+  <h1>{% trans "Assigned Transport Jobs" %}</h1>
+  <p class="small muted">{% trans "Only jobs assigned to you are shown here." %}</p>
+  <a class="btn btn-secondary btn-sm" href="/transporter/profile/">🚚 {% trans "Transporter Profile" %}</a>
+</div>
+
+{% for j in jobs %}
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>{{ j.order_reference }} — {{ j.crop_name }} ({{ j.quantity }} {{ j.unit_id }})</strong>
+      {% include "_badge.html" with status=j.status %}
+    </div>
+    <dl class="kv" style="margin-top:0.5rem">
+      <dt>{% trans "Pickup" %}</dt><dd>{{ j.pickup_location }}</dd>
+      <dt>{% trans "Destination" %}</dt><dd>{{ j.destination }}</dd>
+      <dt>{% trans "Scheduled For" %}</dt><dd>{{ j.scheduled_for|default:"—" }}</dd>
+      <dt>{% trans "Vehicle" %}</dt><dd>{{ j.vehicle_details|default:"—" }}</dd>
+    </dl>
+    <form method="post" action="/transporter/jobs/{{ j.id }}/status/" class="actions">
+      {% csrf_token %}
+      {% if j.status == "assigned" %}<button type="submit" name="target" value="picked_up" class="btn btn-primary btn-sm">{% trans "Mark Picked Up" %}</button>{% endif %}
+      {% if j.status == "picked_up" %}<button type="submit" name="target" value="in_transit" class="btn btn-primary btn-sm">{% trans "Mark In Transit" %}</button>{% endif %}
+      {% if j.status in "picked_up,in_transit" %}<button type="submit" name="target" value="delivered" class="btn btn-primary btn-sm">{% trans "Mark Delivered" %}</button>{% endif %}
+    </form>
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No transport jobs assigned yet." %}</p></div>
+{% endfor %}
+{% endblock %}

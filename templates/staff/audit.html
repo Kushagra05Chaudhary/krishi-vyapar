@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Audit Log & Notification Failures" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Security Audit Events & Push Delivery Logs" %}</h1>
+
+<div class="card">
+  <h2>{% trans "Recent Push Delivery Failures (No Secrets Exposed)" %}</h2>
+  {% for f in failures %}
+    <div class="small" style="border-bottom:1px solid var(--border);padding:0.35rem 0">{{ f.created_at|date:"Y-m-d H:i" }} · {{ f.channel }} · {{ f.error }}</div>
+  {% empty %}
+    <p class="muted small">{% trans "No notification failures recorded." %}</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>{% trans "Append-Only Audit Trail" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Time</th><th>Action</th><th>Entity</th><th>Actor</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for e in events %}
+          <tr>
+            <td class="small">{{ e.created_at|date:"Y-m-d H:i:s" }}</td>
+            <td><strong>{{ e.action }}</strong></td>
+            <td class="small">{{ e.entity_type }} {{ e.entity_id }}</td>
+            <td class="small">{{ e.actor_uid|default:"system" }}</td>
+            <td class="small">{{ e.details }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

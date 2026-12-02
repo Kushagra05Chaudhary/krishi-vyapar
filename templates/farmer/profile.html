@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Farmer Profile & Farms" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/farmer/dashboard/">← {% trans "Back to Dashboard" %}</a>
+</div>
+<h1>{% trans "Farmer Profile, Farms & FPO Authorisations" %}</h1>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "My Profile" %}</h2>
+    <p class="small muted">{% trans "No Aadhaar, land record, or document upload is required. Phone numbers entered here are for contact only and are not automatically verified." %}</p>
+    <form method="post" data-persist-draft>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="profile">
+      <div class="field">
+        <label for="id_full_name">{% trans "Full Name" %}</label>
+        <input id="id_full_name" type="text" name="full_name" value="{{ profile.full_name|default:app_user.display_name }}" required>
+      </div>
+      <div class="field">
+        <label for="id_village">{% trans "Village" %}</label>
+        <input id="id_village" type="text" name="village" value="{{ profile.village|default:'' }}" required>
+      </div>
+      <div class="field">
+        <label for="id_block">{% trans "Block / Tehsil (optional)" %}</label>
+        <input id="id_block" type="text" name="block" value="{{ profile.block|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="id_district">{% trans "District" %}</label>
+        <input id="id_district" type="text" name="district" value="{{ profile.district|default:'' }}" required>
+      </div>
+      <div class="field">
+        <label for="id_state">{% trans "State" %}</label>
+        <input id="id_state" type="text" name="state" value="{{ profile.state|default:'' }}" required>
+      </div>
+      <div class="field">
+        <label for="id_phone">{% trans "Contact Phone (optional)" %}</label>
+        <input id="id_phone" type="text" name="contact_phone" value="{{ profile.contact_phone|default:'' }}">
+        <div class="hint">{% trans "Kept private by default; entering a number does not verify it." %}</div>
+      </div>
+      <div class="field">
+        <label for="id_radius">{% trans "Preferred Market Radius (km, optional)" %}</label>
+        <input id="id_radius" type="number" min="1" max="1000" name="market_radius_km" value="{{ profile.market_radius_km|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="id_crops">{% trans "Crops Grown (optional)" %}</label>
+        <input id="id_crops" type="text" name="crops_grown" value="{{ profile.crops_grown|default:'' }}">
+      </div>
+      <button type="submit" class="btn btn-primary">{% trans "Save Profile" %}</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>{% trans "My Farms" %}</h2>
+      {% for f in farms %}
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:0.5rem 0">
+          <div>
+            <strong>{{ f.name }}</strong> ({{ f.village }}, {{ f.district }})
+            <div class="small muted">{% if f.approx_area_acres %}{{ f.approx_area_acres }} acres · {% endif %}{{ f.crops }}</div>
+          </div>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_farm">
+            <input type="hidden" name="farm_id" value="{{ f.id }}">
+            <button type="submit" class="btn btn-sm btn-danger">{% trans "Remove" %}</button>
+          </form>
+        </div>
+      {% empty %}
+        <p class="muted small">{% trans "No farms added yet." %}</p>
+      {% endfor %}
+
+      <h3>{% trans "Add Farm" %}</h3>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_farm">
+        <div class="field"><label>{% trans "Farm Name" %}</label><input type="text" name="name" required></div>
+        <div class="field"><label>{% trans "Village" %}</label><input type="text" name="village" required></div>
+        <div class="field"><label>{% trans "District" %}</label><input type="text" name="district" required></div>
+        <div class="field"><label>{% trans "Approx. Area (acres)" %}</label><input type="number" step="0.01" name="approx_area_acres"></div>
+        <div class="field"><label>{% trans "Crops & Approx. Production" %}</label><input type="text" name="crops"></div>
+        <button type="submit" class="btn btn-secondary">{% trans "Add Farm" %}</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>{% trans "FPO / Group Authorisations" %}</h2>
+      <p class="small muted">{% trans "An FPO operator can only act for you if you explicitly approve their request." %}</p>
+      {% for a in authorisations %}
+        <div style="border-bottom:1px solid var(--border);padding:0.5rem 0">
+          <strong>{{ a.group_name }}</strong> — {{ a.scope }} {% include "_badge.html" with status=a.status %}
+          <form method="post" class="actions" style="margin-top:0.4rem">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="respond_auth">
+            <input type="hidden" name="auth_id" value="{{ a.id }}">
+            {% if a.status != 'active' %}
+              <button type="submit" name="decision" value="approve" class="btn btn-sm btn-primary">{% trans "Approve" %}</button>
+            {% endif %}
+            {% if a.status != 'revoked' %}
+              <button type="submit" name="decision" value="revoke" class="btn btn-sm btn-danger">{% trans "Revoke" %}</button>
+            {% endif %}
+          </form>
+        </div>
+      {% empty %}
+        <p class="muted small">{% trans "No FPO authorisation requests." %}</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

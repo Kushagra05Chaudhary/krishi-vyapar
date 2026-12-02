@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Users & Recovery" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Users, Assisted Account Recovery & Data Requests" %}</h1>
+
+{% if app_user|has_perm:"account.recover" %}
+  <div class="card">
+    <h2>{% trans "Staff-Assisted Password Recovery (FR-014)" %}</h2>
+    <form method="post" class="grid grid-3" style="align-items:flex-end">
+      {% csrf_token %}<input type="hidden" name="action" value="recover">
+      <div class="field"><label>{% trans "Username" %}</label><input type="text" name="username" required></div>
+      <div class="field"><label>{% trans "New Temporary Password" %}</label><input type="password" name="new_password" minlength="10" required></div>
+      <div class="field"><label>{% trans "Identity Check Performed" %}</label><input type="text" name="identity_check_note" required placeholder="Verified in person at FPO office"></div>
+      <button type="submit" class="btn btn-secondary btn-sm">{% trans "Reset Password (Audited)" %}</button>
+    </form>
+  </div>
+{% endif %}
+
+{% if data_requests %}
+  <div class="card">
+    <h2>{% trans "Open Privacy / Data Requests" %}</h2>
+    {% for r in data_requests %}
+      <div style="border-bottom:1px solid var(--border);padding:0.5rem 0">
+        <strong>{{ r.username }}</strong> — {{ r.kind }}: {{ r.details }}
+        <form method="post" class="actions">
+          {% csrf_token %}<input type="hidden" name="action" value="data_request"><input type="hidden" name="request_id" value="{{ r.id }}">
+          <button type="submit" name="decision" value="completed" class="btn btn-primary btn-sm">{% trans "Complete" %}</button>
+          <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm">{% trans "Reject" %}</button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<div class="card">
+  <h2>{% trans "Search Users" %}</h2>
+  <form method="get" class="actions" style="margin-bottom:1rem">
+    <input type="text" name="q" value="{{ q }}" placeholder="{% trans 'Username, name, or email' %}" style="max-width:300px">
+    <button type="submit" class="btn btn-secondary btn-sm">{% trans "Search" %}</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Verification</th><th>Account</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.username }}</td><td>{{ u.display_name }}</td><td>{{ u.role|role_label }}</td>
+            <td>{% include "_badge.html" with status=u.verification_status %}</td>
+            <td>{% include "_badge.html" with status=u.account_status %}</td>
+            <td>
+              {% if app_user|has_perm:"roles.manage" and u.uid != app_user.uid %}
+                <form method="post" style="display:inline-flex;gap:0.25rem;flex-wrap:wrap">
+                  {% csrf_token %}<input type="hidden" name="action" value="role"><input type="hidden" name="uid" value="{{ u.uid }}">
+                  <select name="role" style="min-height:34px;padding:0.2rem">{% for code, lbl in all_roles.items %}<option value="{{ code }}" {% if u.role == code %}selected{% endif %}>{{ code }}</option>{% endfor %}</select>
+                  <button type="submit" class="btn btn-sm btn-secondary">Role</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,276 @@
+openapi: 3.0.3
+info:
+  title: Farmer-to-Market Digital Platform API
+  version: 1.0.0
+  description: Versioned REST API (/api/v1/) backed by Supabase PostgreSQL and Supabase Auth JWT verification.
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health/:
+    get:
+      summary: Health check (DB connectivity)
+      responses:
+        "200": { description: Service status }
+  /auth/register/:
+    post:
+      summary: Self-register farmer, buyer, transporter, or FPO operator (FR-005)
+      responses:
+        "201": { description: Account created }
+        "400": { description: Validation error }
+        "409": { description: Username or email unavailable }
+  /auth/login/:
+    post:
+      summary: Sign in with email/username and password (FR-008, FR-010, FR-011)
+      responses:
+        "200": { description: Access & refresh JWTs + public user }
+        "401": { description: Non-revealing authentication failure or lockout }
+  /auth/refresh/:
+    post:
+      summary: Refresh access token
+      responses:
+        "200": { description: New token pair }
+  /auth/logout/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Sign out & revoke active device push subscriptions (FR-012)
+      responses:
+        "200": { description: Logged out }
+  /auth/me/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Current authenticated user profile (FR-009)
+      responses:
+        "200": { description: Public user record }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Update preferred language (FR-003)
+      responses:
+        "200": { description: Updated user record }
+  /profiles/farmer/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get farmer profile and farms (FR-022, FR-023)
+      responses:
+        "200": { description: Farmer profile & farms }
+    put:
+      security: [{ bearerAuth: [] }]
+      summary: Create/update farmer profile
+      responses:
+        "200": { description: Saved farmer profile }
+  /profiles/buyer/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get buyer profile (FR-040)
+      responses:
+        "200": { description: Buyer profile }
+    put:
+      security: [{ bearerAuth: [] }]
+      summary: Create/update buyer profile
+      responses:
+        "200": { description: Saved buyer profile }
+  /fpo/authorisations/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List FPO authorisations (FR-024)
+      responses:
+        "200": { description: Authorisations }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Request or approve/revoke FPO authorisation
+      responses:
+        "200": { description: Updated }
+        "201": { description: Requested }
+  /catalog/:
+    get:
+      summary: Controlled crops, varieties, units, grades, and markets (FR-027)
+      responses:
+        "200": { description: Reference catalog }
+  /market-prices/:
+    get:
+      summary: Search market price records with provenance & freshness (FR-034..037)
+      responses:
+        "200": { description: Matching active prices }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Staff-only manual price entry (FR-078)
+      responses:
+        "201": { description: Price record created }
+  /listings/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Search active listings or list own listings (FR-041..044)
+      responses:
+        "200": { description: Listing list }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create produce listing (FR-026)
+      responses:
+        "201": { description: Listing created }
+  /listings/{listing_id}/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get listing details (permitted fields only)
+      responses:
+        "200": { description: Listing detail }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Edit listing or transition status (FR-030..032)
+      responses:
+        "200": { description: Updated listing }
+  /offers/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List caller's confidential offers (FR-051)
+      responses:
+        "200": { description: Offers }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Verified buyer submits structured offer (Idempotency-Key supported, FR-045)
+      responses:
+        "201": { description: Offer created }
+  /offers/{offer_id}/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get offer with immutable version history & economics (FR-048..051)
+      responses:
+        "200": { description: Offer detail }
+  /offers/{offer_id}/counter/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Submit counter-offer version (FR-048)
+      responses:
+        "200": { description: Counter-offer recorded }
+  /offers/{offer_id}/accept/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Concurrency-safe offer acceptance & order creation (Idempotency-Key, FR-052, FR-053)
+      responses:
+        "201": { description: Order snapshot created }
+        "409": { description: Insufficient quantity / expired / invalid state }
+  /offers/{offer_id}/reject/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Reject offer
+      responses:
+        "200": { description: Offer rejected }
+  /offers/{offer_id}/withdraw/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Buyer withdraws open offer
+      responses:
+        "200": { description: Offer withdrawn }
+  /orders/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List caller's orders
+      responses:
+        "200": { description: Orders }
+  /orders/{order_id}/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Order detail, immutable terms snapshot, events, weighments, payments
+      responses:
+        "200": { description: Order detail }
+  /orders/{order_id}/transition/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Transition order fulfilment state (FR-054)
+      responses:
+        "200": { description: Order updated }
+  /orders/{order_id}/weighments/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Record or acknowledge actual weighment (FR-055)
+      responses:
+        "201": { description: Weighment recorded }
+  /orders/{order_id}/payments/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Record external self-reported payment declaration (FR-061..063)
+      responses:
+        "201": { description: Self-reported payment recorded }
+  /transporter/jobs/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List assigned transport jobs only (2.3.4)
+      responses:
+        "200": { description: Assigned jobs }
+  /notifications/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: In-app notification inbox (FR-065)
+      responses:
+        "200": { description: Notifications }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Mark notification(s) as read
+      responses:
+        "200": { description: Marked read }
+  /notifications/devices/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Register Web Push subscription (FR-069)
+      responses:
+        "200": { description: Subscribed }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Revoke Web Push subscription
+      responses:
+        "200": { description: Revoked }
+  /support/tickets/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List support tickets (FR-073)
+      responses:
+        "200": { description: Tickets }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create support ticket
+      responses:
+        "201": { description: Ticket created }
+  /disputes/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List disputes (FR-058, FR-074)
+      responses:
+        "200": { description: Disputes }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Open order dispute
+      responses:
+        "201": { description: Dispute opened }
+  /staff/verifications/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Verification queue (verification_staff / admin)
+      responses:
+        "200": { description: Pending users }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Record verification decision (FR-017)
+      responses:
+        "200": { description: Decision recorded }
+  /staff/payments/{payment_id}/verify/:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Finance staff verifies/rejects self-reported payment (FR-064)
+      responses:
+        "200": { description: Updated }
+  /staff/audit/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: View append-only audit log (admin only)
+      responses:
+        "200": { description: Audit events }
+  /staff/reports/{dataset}/:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Audited CSV operational report export (FR-083)
+      responses:
+        "200": { description: CSV file }

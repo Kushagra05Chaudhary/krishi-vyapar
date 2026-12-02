@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Access Denied" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{% trans "Access Denied" %}</h1>
+  <p>{% trans "You do not have permission to view this page or perform this action." %}</p>
+  <a class="btn btn-secondary" href="/dashboard/">{% trans "Back to Dashboard" %}</a>
+</div>
+{% endblock %}

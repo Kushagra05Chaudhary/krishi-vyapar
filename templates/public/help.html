@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Help & Guidance" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{% trans "Help & Guidance" %}</h1>
+  <p>{% trans "This platform helps farmers, FPOs, buyers, and transporters coordinate produce sales with transparent terms." %}</p>
+  <ul>
+    <li>{% trans "No SMS OTP or smartphone app download is required. Sign in using your email/username and password." %}</li>
+    <li>{% trans "No Aadhaar, land records, or bank documents are required to register in this MVP." %}</li>
+    <li>{% trans "A phone number entered in your profile is for contact coordination only and is not verified automatically." %}</li>
+    <li>{% trans "If you forgot your password and do not have access to email, contact a field facilitator or support agent for staff-assisted recovery." %}</li>
+    <li>{% trans "Payments are settled directly between buyer and farmer outside the platform (cash, bank transfer, or UPI). Never share card numbers, UPI PINs, or banking passwords." %}</li>
+  </ul>
+  {% if app_user %}
+    <a class="btn btn-primary" href="/support/">{% trans "Open a Support Ticket" %}</a>
+  {% else %}
+    <a class="btn btn-primary" href="/auth/login/">{% trans "Sign In to Contact Support" %}</a>
+  {% endif %}
+</div>
+{% endblock %}

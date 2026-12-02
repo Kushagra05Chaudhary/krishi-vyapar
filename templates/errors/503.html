@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Service Temporarily Unavailable" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{% trans "Service Temporarily Unavailable" %}</h1>
+  <p>{% trans "We cannot reach the database or authentication service right now. Please wait a moment and try again." %}</p>
+  <a class="btn btn-primary" href="/">{% trans "Retry" %}</a>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Orders" %}{% endblock %}
+{% block content %}
+<h1>{% trans "My Orders" %}</h1>
+{% for ord in orders %}
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+      <strong>{{ ord.reference }} — {{ ord.terms_snapshot.crop_name_en }}</strong>
+      <div>
+        {% include "_badge.html" with status=ord.status %}
+        {% include "_badge.html" with status=ord.payment_status %}
+      </div>
+    </div>
+    <p class="small">{% trans "Quantity" %}: {{ ord.quantity }} {{ ord.terms_snapshot.rate_unit_id }} ·
+      {% trans "Est. Net" %}: <strong>{{ ord.terms_snapshot.economics.net_paise|paise }}</strong> ·
+      <span class="muted">{{ ord.created_at|date:"Y-m-d H:i" }}</span>
+    </p>
+    <a class="btn btn-primary btn-sm" href="/orders/{{ ord.id }}/">{% trans "Open Order & Fulfilment" %}</a>
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No orders yet." %}</p></div>
+{% endfor %}
+{% endblock %}

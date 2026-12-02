@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Support & Disputes" %}{% endblock %}
+{% block content %}
+<h1>{% trans "Help, Support Tickets & Disputes" %}</h1>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Raise a Support Request" %}</h2>
+    <form method="post">
+      {% csrf_token %}
+      <div class="field"><label>{% trans "Category" %}</label><select name="category">{% for c in categories %}<option value="{{ c }}">{{ c|title }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{% trans "Subject" %}</label><input type="text" name="subject" required></div>
+      <div class="field"><label>{% trans "Details" %}</label><textarea name="body" required></textarea></div>
+      <button type="submit" class="btn btn-primary">{% trans "Submit Ticket" %}</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>{% trans "My Support Tickets" %}</h2>
+    {% for t in tickets %}
+      <div style="border-bottom:1px solid var(--border);padding:0.5rem 0">
+        <a href="/support/{{ t.id }}/">{{ t.subject }}</a> {% include "_badge.html" with status=t.status %}
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No support tickets yet." %}</p>
+    {% endfor %}
+
+    <h2>{% trans "Order Disputes" %}</h2>
+    {% for d in disputes %}
+      <div style="border-bottom:1px solid var(--border);padding:0.5rem 0">
+        <a href="/disputes/{{ d.id }}/">{{ d.order_reference }} ({{ d.category }})</a> {% include "_badge.html" with status=d.status %}
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No disputes." %}</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

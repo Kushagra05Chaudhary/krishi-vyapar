@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Krishi Vyapar — Direct Produce Linkage" %}{% endblock %}
+{% block content %}
+<section class="card card-alt">
+  <h1>{% trans "Sell Your Produce Directly with Full Price Transparency" %}</h1>
+  <p>{% trans "A multilingual marketplace connecting farmers and Farmer Producer Organisations (FPOs) with verified buyers, showing every rate, transport cost, and deduction clearly before you accept an offer." %}</p>
+  <div class="actions">
+    <a class="btn btn-primary" href="/auth/register/?role=farmer">🌾 {% trans "I am a Farmer" %}</a>
+    <a class="btn btn-secondary" href="/auth/register/?role=buyer">🏢 {% trans "I am a Buyer" %}</a>
+    <a class="btn btn-secondary" href="/auth/register/?role=transporter">🚚 {% trans "I am a Transporter" %}</a>
+    <a class="btn btn-secondary" href="/auth/login/">🔑 {% trans "Sign In" %}</a>
+  </div>
+</section>
+
+<div class="grid grid-3">
+  <div class="card">
+    <h2>1. {% trans "Check Market Prices" %}</h2>
+    <p>{% trans "Look up dated mandi/reference prices with source attribution and freshness labels before setting terms." %}</p>
+    <a class="btn btn-secondary btn-sm" href="/prices/">{% trans "View Market Prices" %}</a>
+  </div>
+  <div class="card">
+    <h2>2. {% trans "List Produce & Compare Offers" %}</h2>
+    <p>{% trans "Publish your crop, quantity, and pickup preference. Compare buyer offers side-by-side with net proceeds calculated upfront." %}</p>
+  </div>
+  <div class="card">
+    <h2>3. {% trans "Track Fulfilment & Payments" %}</h2>
+    <p>{% trans "Record weighments, coordinate pickup, log external payments, and raise disputes or support tickets whenever needed." %}</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2>{% trans "Supported Crops in Catalogue" %}</h2>
+  <p class="muted small">{% trans "Available in Punjabi, Hindi, and English." %}</p>
+  <div style="display:flex;flex-wrap:wrap;gap:0.5rem">
+    {% for c in crops %}
+      <span class="badge badge-info">{{ c|crop_name }}</span>
+    {% empty %}
+      <span class="muted">{% trans "Crop catalogue will appear after reference data is seeded." %}</span>
+    {% endfor %}
+  </div>
+</section>
+
+<p class="small muted">
+  {% trans "Note: Market reference prices are indicative and not guaranteed farm-gate prices. Staff verification is a platform review process and not a government endorsement. Payments are settled outside the platform." %}
+</p>
+{% endblock %}

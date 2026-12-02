@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Buyer Dashboard" %}{% endblock %}
+{% block content %}
+<div class="card card-alt">
+  <h1>{% trans "Buyer Dashboard" %} — {{ app_user.display_name }}</h1>
+  <p class="small">{% trans "Verification status" %}: {% include "_badge.html" with status=app_user.verification_status %}</p>
+  <div class="actions">
+    <a class="btn btn-primary" href="/buyer/search/">🔎 {% trans "Find Produce" %}</a>
+    <a class="btn btn-secondary" href="/buyer/offers/">💬 {% trans "My Offers" %}</a>
+    <a class="btn btn-secondary" href="/orders/">📦 {% trans "My Orders" %}</a>
+    <a class="btn btn-secondary" href="/buyer/profile/">🏢 {% trans "Buyer Profile" %}</a>
+    <a class="btn btn-secondary" href="/prices/">📊 {% trans "Market Prices" %}</a>
+  </div>
+</div>
+
+{% if app_user.verification_status != "approved" %}
+  <div class="alert alert-warning">
+    {% trans "Your buyer account is currently not approved. You can browse active listings, but offer submission requires manual staff verification." %}
+    {% if not profile %}<a href="/buyer/profile/" style="margin-left:0.5rem">{% trans "Complete Buyer Profile" %}</a>{% endif %}
+  </div>
+{% endif %}
+
+<div class="grid grid-2">
+  <section class="card">
+    <h2>{% trans "Recent Offers" %}</h2>
+    {% for o in offers %}
+      <div style="border-bottom:1px solid var(--border);padding:0.6rem 0">
+        <strong>{{ o|crop_name }}</strong> ({{ o.district }}) {% include "_badge.html" with status=o.status %}
+        {% if o.latest %}<div class="small">{{ o.latest.quantity }} × {{ o.latest.rate_paise|paise }}</div>{% endif %}
+        <a class="btn btn-sm btn-secondary" href="/buyer/offers/{{ o.id }}/" style="margin-top:0.35rem">{% trans "View" %}</a>
+      </div>
+    {% empty %}
+      <p class="muted">{% trans "You have not submitted any offers yet." %}</p>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>{% trans "Recent Orders" %}</h2>
+    {% for ord in orders %}
+      <div style="border-bottom:1px solid var(--border);padding:0.6rem 0">
+        <strong>{{ ord.reference }}</strong> {% include "_badge.html" with status=ord.status %}
+        <div class="small muted">{{ ord.terms_snapshot.crop_name_en }} · {{ ord.quantity }}</div>
+        <a class="btn btn-sm btn-secondary" href="/orders/{{ ord.id }}/" style="margin-top:0.35rem">{% trans "Open Order" %}</a>
+      </div>
+    {% empty %}
+      <p class="muted">{% trans "No orders yet." %}</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

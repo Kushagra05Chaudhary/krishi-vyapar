@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Market Prices" %}{% endblock %}
+{% block content %}
+<h1>{% trans "Market Price Discovery" %}</h1>
+
+<div class="alert alert-warning">
+  {% trans "Indicative Reference Only: Mandi/reference prices are not guaranteed farm-gate prices. Transport, commission, loading, moisture, quality adjustments, and taxes/fees may affect your net proceeds." %}
+</div>
+
+{% if has_demo %}
+  <div class="alert alert-info-blue">
+    <strong>DEMO DATA NOTICE:</strong> {% trans "Records marked DEMO are illustrative sample figures for development/demonstration and are not live mandi prices." %}
+  </div>
+{% endif %}
+
+<div class="card">
+  <form method="get" class="grid grid-3">
+    <div class="field"><label>{% trans "Search Crop (English / Hindi / Punjabi)" %}</label><input type="text" name="q" value="{{ filters.q }}" placeholder="kanak, wheat, ਕਣਕ"></div>
+    <div class="field">
+      <label>{% trans "Crop" %}</label>
+      <select name="crop_id">
+        <option value="">{% trans "All crops" %}</option>
+        {% for c in crops %}<option value="{{ c.id }}" {% if filters.crop_id == c.id %}selected{% endif %}>{{ c|crop_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>{% trans "Market / Mandi" %}</label>
+      <select name="market_id">
+        <option value="">{% trans "All markets" %}</option>
+        {% for m in markets %}<option value="{{ m.id }}" {% if filters.market_id == m.id %}selected{% endif %}>{{ m.name }} ({{ m.district }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>{% trans "From Date" %}</label><input type="date" name="date_from" value="{{ filters.date_from }}"></div>
+    <div class="field"><label>{% trans "To Date" %}</label><input type="date" name="date_to" value="{{ filters.date_to }}"></div>
+    <div class="field" style="display:flex;align-items:flex-end;gap:0.5rem">
+      <button type="submit" class="btn btn-primary">{% trans "Search Prices" %}</button>
+      <a href="/prices/" class="btn btn-secondary">{% trans "Reset" %}</a>
+    </div>
+  </form>
+</div>
+
+<div class="grid grid-2">
+  {% for p in prices %}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem">
+        <strong>{{ p|crop_name }} {% if p.variety_name %}({{ p.variety_name }}){% endif %}</strong>
+        <div>
+          {% include "_badge.html" with status=p.freshness %}
+          {% if p.is_demo %}<span class="badge badge-warning">DEMO</span>{% endif %}
+        </div>
+      </div>
+      <div class="small muted">{{ p.market_name }}, {{ p.market_district }} · {% trans "Grade" %}: {{ p.grade_code|default:"—" }}</div>
+      <dl class="kv" style="margin-top:0.5rem">
+        {% if p.min_paise %}<dt>{% trans "Minimum" %}</dt><dd>{{ p.min_paise|paise }} / {{ p.unit_name_en }}</dd>{% endif %}
+        {% if p.modal_paise %}<dt>{% trans "Modal / Typical" %}</dt><dd>{{ p.modal_paise|paise }} / {{ p.unit_name_en }}</dd>{% endif %}
+        {% if p.max_paise %}<dt>{% trans "Maximum" %}</dt><dd>{{ p.max_paise|paise }} / {{ p.unit_name_en }}</dd>{% endif %}
+        <dt>{% trans "Observed On" %}</dt><dd>{{ p.observed_on }}</dd>
+        <dt>{% trans "Source" %}</dt><dd>{{ p.source_name }}</dd>
+      </dl>
+    </div>
+  {% empty %}
+    <div class="card">
+      <strong>{% trans "No verified price data available." %}</strong>
+      <p class="muted small">{% trans "No recorded prices match your filters. Try another crop, market, or date range." %}</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

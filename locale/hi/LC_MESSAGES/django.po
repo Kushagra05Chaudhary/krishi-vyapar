@@ -1,0 +1,232 @@
+# Farmer-to-Market Digital Platform — Hindi (hi) translation catalog
+# STATUS: Draft translations — pending fluent Hindi native-speaker and agricultural domain review.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: hi\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Krishi Vyapar"
+msgstr "कृषि व्यापार"
+
+msgid "Krishi Vyapar Platform"
+msgstr "कृषि व्यापार मंच"
+
+msgid "Krishi Vyapar Digital Platform"
+msgstr "कृषि व्यापार डिजिटल मंच"
+
+msgid "Transparent Price Discovery & Direct Produce Linkage"
+msgstr "पारदर्शी भाव जानकारी और सीधा उपज संपर्क"
+
+msgid "Market Prices"
+msgstr "मंडी भाव"
+
+msgid "Dashboard"
+msgstr "डैशबोर्ड"
+
+msgid "Orders"
+msgstr "ऑर्डर"
+
+msgid "Inbox"
+msgstr "सूचनाएँ"
+
+msgid "Help"
+msgstr "सहायता"
+
+msgid "Account"
+msgstr "खाता"
+
+msgid "Logout"
+msgstr "लॉगआउट"
+
+msgid "Login"
+msgstr "लॉगिन"
+
+msgid "Register"
+msgstr "पंजीकरण"
+
+msgid "Current language"
+msgstr "वर्तमान भाषा"
+
+msgid "Listen to page"
+msgstr "पेज सुनें"
+
+msgid "Privacy Notice"
+msgstr "गोपनीयता सूचना"
+
+msgid "Terms of Use"
+msgstr "उपयोग की शर्तें"
+
+msgid "Help & Support"
+msgstr "सहायता और समर्थन"
+
+msgid "Sell Your Produce Directly with Full Price Transparency"
+msgstr "पूरी कीमत पारदर्शिता के साथ अपनी उपज सीधे बेचें"
+
+msgid "I am a Farmer"
+msgstr "मैं किसान हूँ"
+
+msgid "I am a Buyer"
+msgstr "मैं खरीदार हूँ"
+
+msgid "I am a Transporter"
+msgstr "मैं ट्रांसपोर्टर हूँ"
+
+msgid "Sign In"
+msgstr "साइन इन करें"
+
+msgid "Check Market Prices"
+msgstr "मंडी भाव देखें"
+
+msgid "Sell Produce"
+msgstr "उपज बेचें"
+
+msgid "My Offers"
+msgstr "मेरे प्रस्ताव"
+
+msgid "My Orders"
+msgstr "मेरे ऑर्डर"
+
+msgid "Profile & Farms"
+msgstr "प्रोफ़ाइल और खेत"
+
+msgid "Get Help"
+msgstr "सहायता लें"
+
+msgid "Welcome"
+msgstr "स्वागत है"
+
+msgid "Verification status"
+msgstr "सत्यापन स्थिति"
+
+msgid "Create Your Account"
+msgstr "अपना खाता बनाएँ"
+
+msgid "Username or Email"
+msgstr "उपयोगकर्ता नाम या ईमेल"
+
+msgid "Password"
+msgstr "पासवर्ड"
+
+msgid "Preferred Language"
+msgstr "पसंदीदा भाषा"
+
+msgid "Market Price Discovery"
+msgstr "मंडी भाव खोज"
+
+msgid "Search Prices"
+msgstr "भाव खोजें"
+
+msgid "No verified price data available."
+msgstr "कोई सत्यापित भाव डेटा उपलब्ध नहीं है।"
+
+msgid "Active"
+msgstr "सक्रिय"
+
+msgid "Approved"
+msgstr "स्वीकृत"
+
+msgid "Pending"
+msgstr "लंबित"
+
+msgid "Pending Review"
+msgstr "समीक्षा लंबित"
+
+msgid "More Info Needed"
+msgstr "अधिक जानकारी आवश्यक"
+
+msgid "Rejected"
+msgstr "अस्वीकृत"
+
+msgid "Suspended"
+msgstr "निलंबित"
+
+msgid "Confirmed"
+msgstr "पुष्ट"
+
+msgid "Scheduled"
+msgstr "निर्धारित"
+
+msgid "Ready for Pickup"
+msgstr "पिकअप के लिए तैयार"
+
+msgid "Picked Up"
+msgstr "उठाया गया"
+
+msgid "In Transit"
+msgstr "मार्ग में"
+
+msgid "Delivered"
+msgstr "वितरित"
+
+msgid "Completed"
+msgstr "पूर्ण"
+
+msgid "Cancelled"
+msgstr "रद्द"
+
+msgid "Disputed"
+msgstr "विवादित"
+
+msgid "Fresh"
+msgstr "ताज़ा"
+
+msgid "Aging"
+msgstr "पुराना हो रहा"
+
+msgid "Stale"
+msgstr "पुराना डेटा"
+
+msgid "Self-Reported (Unverified)"
+msgstr "स्व-रिपोर्ट किया गया (असत्यापित)"
+
+msgid "You received a new offer for your %(crop)s listing."
+msgstr "आपकी %(crop)s सूची पर एक नया प्रस्ताव आया है।"
+
+msgid "Your offer for %(crop)s was accepted. Order %(ref)s created."
+msgstr "%(crop)s के लिए आपका प्रस्ताव स्वीकार हो गया। ऑर्डर %(ref)s बन गया है।"
+
+msgid "Farmer"
+msgstr "किसान"
+
+msgid "Buyer"
+msgstr "खरीदार"
+
+msgid "Transporter"
+msgstr "ट्रांसपोर्टर"
+
+msgid "FPO / Group Operator"
+msgstr "FPO / समूह संचालक"
+
+msgid "Save Profile"
+msgstr "प्रोफ़ाइल सहेजें"
+
+msgid "Publish Listing"
+msgstr "सूची प्रकाशित करें"
+
+msgid "Preview Listing"
+msgstr "सूची पूर्वावलोकन"
+
+msgid "Save Draft"
+msgstr "ड्राफ्ट सहेजें"
+
+msgid "Confirm & Accept Offer"
+msgstr "पुष्टि करें और प्रस्ताव स्वीकार करें"
+
+msgid "Reject Offer"
+msgstr "प्रस्ताव अस्वीकार करें"
+
+msgid "Send Counter-Offer"
+msgstr "प्रति-प्रस्ताव भेजें"
+
+msgid "In-App Notification Centre"
+msgstr "ऐप सूचना केंद्र"
+
+msgid "Mark All Read"
+msgstr "सभी पढ़ा हुआ मानें"
+
+msgid "You have been signed out."
+msgstr "आप लॉगआउट हो चुके हैं।"
+
+msgid "Your session expired. Please sign in again."
+msgstr "आपका सत्र समाप्त हो गया है। कृपया पुनः साइन इन करें।"

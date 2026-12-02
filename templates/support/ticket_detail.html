@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{{ ticket.subject }}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/support/">← {% trans "Support" %}</a></div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h1>{{ ticket.subject }}</h1>
+    {% include "_badge.html" with status=ticket.status %}
+  </div>
+  <p>{{ ticket.body }}</p>
+  <hr>
+  <h2>{% trans "Replies" %}</h2>
+  {% for r in ticket.replies %}
+    <div style="border-bottom:1px solid var(--border);padding:0.5rem 0">
+      <strong>{{ r.author_name }}</strong> ({{ r.author_role|role_label }}) · <span class="muted small">{{ r.created_at|date:"Y-m-d H:i" }}</span>
+      <p style="margin:0.25rem 0 0">{{ r.body }}</p>
+    </div>
+  {% empty %}
+    <p class="muted small">{% trans "No replies yet." %}</p>
+  {% endfor %}
+
+  <form method="post" style="margin-top:1rem">
+    {% csrf_token %}
+    <div class="field"><label>{% trans "Add Reply" %}</label><textarea name="body" required></textarea></div>
+    <button type="submit" class="btn btn-primary">{% trans "Send Reply" %}</button>
+  </form>
+</div>
+{% endblock %}

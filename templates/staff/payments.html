@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Payment Verification" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Self-Reported Payment Verification Queue" %}</h1>
+{% for p in payments %}
+  <div class="card">
+    <strong>{{ p.order_reference }}</strong> — {{ p.amount_paise|paise }} ({{ p.method }} · {{ p.paid_on }}) by {{ p.submitted_by_username }}
+    <p class="small muted">{{ p.reference_note }}</p>
+    <form method="post" class="actions">
+      {% csrf_token %}
+      <input type="hidden" name="payment_id" value="{{ p.id }}">
+      <input type="text" name="note" placeholder="{% trans 'Verification note' %}" style="max-width:260px">
+      <button type="submit" name="decision" value="verified" class="btn btn-primary btn-sm">{% trans "Mark Verified" %}</button>
+      <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm">{% trans "Reject" %}</button>
+    </form>
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No self-reported payments pending verification." %}</p></div>
+{% endfor %}
+{% endblock %}

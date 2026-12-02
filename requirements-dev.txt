@@ -1,0 +1,7 @@
+-r requirements.txt
+# Development / test only — never deployed
+pytest>=8,<9
+pytest-django>=4.9,<5
+pgserver>=0.1.4   # embedded local PostgreSQL for tests (no cloud, no billing)
+polib>=1.2,<2     # compiles .po -> .mo without system gettext
+ruff>=0.6

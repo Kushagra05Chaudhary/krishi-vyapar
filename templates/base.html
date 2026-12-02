@@ -1,0 +1,98 @@
+{% load i18n static ftm %}<!doctype html>
+<html lang="{{ current_lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% trans "Krishi Vyapar Platform" %}{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">{% trans "Skip to main content" %}</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        {% trans "Krishi Vyapar" %}
+        <small>{% trans "Transparent Price Discovery & Direct Produce Linkage" %}</small>
+      </a>
+
+      <nav class="nav-links" aria-label="{% trans 'Primary navigation' %}">
+        <a href="/prices/">{% trans "Market Prices" %}</a>
+        {% if app_user %}
+          <a href="/dashboard/">{% trans "Dashboard" %}</a>
+          <a href="/orders/">{% trans "Orders" %}</a>
+          <a href="/notifications/">
+            {% trans "Inbox" %}
+            {% if unread_notifications %}<span class="unread-pill">{{ unread_notifications }}</span>{% endif %}
+          </a>
+          <a href="/support/">{% trans "Help" %}</a>
+          <a href="/account/">{% trans "Account" %}</a>
+          <form method="post" action="/auth/logout/" style="display:inline">
+            {% csrf_token %}
+            <button type="submit" class="nav-btn">{% trans "Logout" %}</button>
+          </form>
+        {% else %}
+          <a href="/help/">{% trans "Help" %}</a>
+          <a href="/auth/login/">{% trans "Login" %}</a>
+          <a href="/auth/register/">{% trans "Register" %}</a>
+        {% endif %}
+      </nav>
+
+      <form method="post" action="/language/" class="lang-bar" aria-label="{% trans 'Language selector' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% for code, label in supported_languages %}
+          <button type="submit" name="language" value="{{ code }}"
+                  class="lang-btn {% if current_lang == code %}active{% endif %}"
+                  aria-pressed="{% if current_lang == code %}true{% else %}false{% endif %}">
+            {{ code|upper }}
+          </button>
+        {% endfor %}
+      </form>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    {% if suggested_language %}
+      <div class="alert alert-info-blue" role="status">
+        {% trans "Would you prefer to switch language?" %}
+        <form method="post" action="/language/" style="display:inline;margin-left:0.5rem">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" name="language" value="{{ suggested_language }}" class="btn btn-sm btn-secondary">
+            {% trans "Switch to" %} {{ suggested_language|upper }}
+          </button>
+        </form>
+      </div>
+    {% endif %}
+
+    <div style="display:flex;justify-content:flex-end;margin-bottom:0.5rem">
+      <button type="button" id="ftm-read-aloud" class="btn btn-sm btn-secondary" hidden>
+        🔊 {% trans "Listen to page" %}
+      </button>
+    </div>
+
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="alert alert-{{ msg.tags|default:'info' }}" role="alert">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem">
+      <div>
+        <strong>{% trans "Krishi Vyapar Digital Platform" %}</strong> ·
+        {% trans "Current language" %}: <strong>{{ current_lang|upper }}</strong>
+      </div>
+      <div>
+        <a href="/privacy/">{% trans "Privacy Notice" %}</a> ·
+        <a href="/terms/">{% trans "Terms of Use" %}</a> ·
+        <a href="/help/">{% trans "Help & Support" %}</a>
+      </div>
+    </div>
+  </footer>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

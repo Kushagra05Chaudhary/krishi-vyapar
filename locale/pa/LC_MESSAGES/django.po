@@ -1,0 +1,232 @@
+# Farmer-to-Market Digital Platform — Punjabi (pa, Gurmukhi) translation catalog
+# STATUS: Draft translations — pending fluent Punjabi native-speaker and agricultural domain review.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pa\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Krishi Vyapar"
+msgstr "ਕ੍ਰਿਸ਼ੀ ਵਪਾਰ"
+
+msgid "Krishi Vyapar Platform"
+msgstr "ਕ੍ਰਿਸ਼ੀ ਵਪਾਰ ਪਲੇਟਫਾਰਮ"
+
+msgid "Krishi Vyapar Digital Platform"
+msgstr "ਕ੍ਰਿਸ਼ੀ ਵਪਾਰ ਡਿਜੀਟਲ ਪਲੇਟਫਾਰਮ"
+
+msgid "Transparent Price Discovery & Direct Produce Linkage"
+msgstr "ਪਾਰਦਰਸ਼ੀ ਭਾਅ ਜਾਣਕਾਰੀ ਅਤੇ ਸਿੱਧਾ ਫ਼ਸਲ ਸੰਪਰਕ"
+
+msgid "Market Prices"
+msgstr "ਮੰਡੀ ਭਾਅ"
+
+msgid "Dashboard"
+msgstr "ਡੈਸ਼ਬੋਰਡ"
+
+msgid "Orders"
+msgstr "ਆਰਡਰ"
+
+msgid "Inbox"
+msgstr "ਸੁਨੇਹੇ"
+
+msgid "Help"
+msgstr "ਮਦਦ"
+
+msgid "Account"
+msgstr "ਖਾਤਾ"
+
+msgid "Logout"
+msgstr "ਲੌਗਆਉਟ"
+
+msgid "Login"
+msgstr "ਲੌਗਇਨ"
+
+msgid "Register"
+msgstr "ਰਜਿਸਟਰ"
+
+msgid "Current language"
+msgstr "ਮੌਜੂਦਾ ਭਾਸ਼ਾ"
+
+msgid "Listen to page"
+msgstr "ਪੇਜ ਸੁਣੋ"
+
+msgid "Privacy Notice"
+msgstr "ਗੋਪਨੀਯਤਾ ਸੂਚਨਾ"
+
+msgid "Terms of Use"
+msgstr "ਵਰਤੋਂ ਦੀਆਂ ਸ਼ਰਤਾਂ"
+
+msgid "Help & Support"
+msgstr "ਮਦਦ ਅਤੇ ਸਹਾਇਤਾ"
+
+msgid "Sell Your Produce Directly with Full Price Transparency"
+msgstr "ਪੂਰੀ ਕੀਮਤ ਪਾਰਦਰਸ਼ਤਾ ਨਾਲ ਆਪਣੀ ਫ਼ਸਲ ਸਿੱਧੀ ਵੇਚੋ"
+
+msgid "I am a Farmer"
+msgstr "ਮੈਂ ਕਿਸਾਨ ਹਾਂ"
+
+msgid "I am a Buyer"
+msgstr "ਮੈਂ ਖਰੀਦਦਾਰ ਹਾਂ"
+
+msgid "I am a Transporter"
+msgstr "ਮੈਂ ਟਰਾਂਸਪੋਰਟਰ ਹਾਂ"
+
+msgid "Sign In"
+msgstr "ਸਾਈਨ ਇਨ ਕਰੋ"
+
+msgid "Check Market Prices"
+msgstr "ਮੰਡੀ ਭਾਅ ਵੇਖੋ"
+
+msgid "Sell Produce"
+msgstr "ਫ਼ਸਲ ਵੇਚੋ"
+
+msgid "My Offers"
+msgstr "ਮੇਰੇ ਪ੍ਰਸਤਾਵ"
+
+msgid "My Orders"
+msgstr "ਮੇਰੇ ਆਰਡਰ"
+
+msgid "Profile & Farms"
+msgstr "ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਖੇਤ"
+
+msgid "Get Help"
+msgstr "ਮਦਦ ਲਓ"
+
+msgid "Welcome"
+msgstr "ਜੀ ਆਇਆਂ ਨੂੰ"
+
+msgid "Verification status"
+msgstr "ਤਸਦੀਕ ਸਥਿਤੀ"
+
+msgid "Create Your Account"
+msgstr "ਆਪਣਾ ਖਾਤਾ ਬਣਾਓ"
+
+msgid "Username or Email"
+msgstr "ਯੂਜ਼ਰਨੇਮ ਜਾਂ ਈਮੇਲ"
+
+msgid "Password"
+msgstr "ਪਾਸਵਰਡ"
+
+msgid "Preferred Language"
+msgstr "ਪਸੰਦੀਦਾ ਭਾਸ਼ਾ"
+
+msgid "Market Price Discovery"
+msgstr "ਮੰਡੀ ਭਾਅ ਖੋਜ"
+
+msgid "Search Prices"
+msgstr "ਭਾਅ ਖੋਜੋ"
+
+msgid "No verified price data available."
+msgstr "ਕੋਈ ਤਸਦੀਕਸ਼ੁਦਾ ਭਾਅ ਡਾਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।"
+
+msgid "Active"
+msgstr "ਸਰਗਰਮ"
+
+msgid "Approved"
+msgstr "ਮਨਜ਼ੂਰ"
+
+msgid "Pending"
+msgstr "ਬਕਾਇਆ"
+
+msgid "Pending Review"
+msgstr "ਸਮੀਖਿਆ ਬਕਾਇਆ"
+
+msgid "More Info Needed"
+msgstr "ਹੋਰ ਜਾਣਕਾਰੀ ਲੋੜੀਂਦੀ"
+
+msgid "Rejected"
+msgstr "ਰੱਦ"
+
+msgid "Suspended"
+msgstr "ਮੁਅੱਤਲ"
+
+msgid "Confirmed"
+msgstr "ਪੱਕਾ"
+
+msgid "Scheduled"
+msgstr "ਨਿਰਧਾਰਤ"
+
+msgid "Ready for Pickup"
+msgstr "ਚੁੱਕਣ ਲਈ ਤਿਆਰ"
+
+msgid "Picked Up"
+msgstr "ਚੁੱਕਿਆ ਗਿਆ"
+
+msgid "In Transit"
+msgstr "ਰਸਤੇ ਵਿੱਚ"
+
+msgid "Delivered"
+msgstr "ਪਹੁੰਚਾਇਆ ਗਿਆ"
+
+msgid "Completed"
+msgstr "ਮੁਕੰਮਲ"
+
+msgid "Cancelled"
+msgstr "ਰੱਦ ਕੀਤਾ"
+
+msgid "Disputed"
+msgstr "ਵਿਵਾਦਤ"
+
+msgid "Fresh"
+msgstr "ਤਾਜ਼ਾ"
+
+msgid "Aging"
+msgstr "ਪੁਰਾਣਾ ਹੋ ਰਿਹਾ"
+
+msgid "Stale"
+msgstr "ਪੁਰਾਣਾ ਡਾਟਾ"
+
+msgid "Self-Reported (Unverified)"
+msgstr "ਸਵੈ-ਰਿਪੋਰਟ ਕੀਤਾ (ਅਣ-ਤਸਦੀਕ)"
+
+msgid "You received a new offer for your %(crop)s listing."
+msgstr "ਤੁਹਾਡੀ %(crop)s ਸੂਚੀ ਲਈ ਇੱਕ ਨਵਾਂ ਪ੍ਰਸਤਾਵ ਆਇਆ ਹੈ।"
+
+msgid "Your offer for %(crop)s was accepted. Order %(ref)s created."
+msgstr "%(crop)s ਲਈ ਤੁਹਾਡਾ ਪ੍ਰਸਤਾਵ ਮਨਜ਼ੂਰ ਹੋ ਗਿਆ। ਆਰਡਰ %(ref)s ਬਣ ਗਿਆ ਹੈ।"
+
+msgid "Farmer"
+msgstr "ਕਿਸਾਨ"
+
+msgid "Buyer"
+msgstr "ਖਰੀਦਦਾਰ"
+
+msgid "Transporter"
+msgstr "ਟਰਾਂਸਪੋਰਟਰ"
+
+msgid "FPO / Group Operator"
+msgstr "FPO / ਸਮੂਹ ਸੰਚਾਲਕ"
+
+msgid "Save Profile"
+msgstr "ਪ੍ਰੋਫ਼ਾਈਲ ਸੰਭਾਲੋ"
+
+msgid "Publish Listing"
+msgstr "ਸੂਚੀ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ"
+
+msgid "Preview Listing"
+msgstr "ਸੂਚੀ ਝਲਕ"
+
+msgid "Save Draft"
+msgstr "ਡਰਾਫਟ ਸੰਭਾਲੋ"
+
+msgid "Confirm & Accept Offer"
+msgstr "ਪੁਸ਼ਟੀ ਕਰੋ ਅਤੇ ਪ੍ਰਸਤਾਵ ਮਨਜ਼ੂਰ ਕਰੋ"
+
+msgid "Reject Offer"
+msgstr "ਪ੍ਰਸਤਾਵ ਰੱਦ ਕਰੋ"
+
+msgid "Send Counter-Offer"
+msgstr "ਜਵਾਬੀ ਪ੍ਰਸਤਾਵ ਭੇਜੋ"
+
+msgid "In-App Notification Centre"
+msgstr "ਐਪ ਸੂਚਨਾ ਕੇਂਦਰ"
+
+msgid "Mark All Read"
+msgstr "ਸਭ ਪੜ੍ਹੇ ਹੋਏ ਮੰਨੋ"
+
+msgid "You have been signed out."
+msgstr "ਤੁਸੀਂ ਲੌਗਆਉਟ ਹੋ ਗਏ ਹੋ।"
+
+msgid "Your session expired. Please sign in again."
+msgstr "ਤੁਹਾਡਾ ਸੈਸ਼ਨ ਸਮਾਪਤ ਹੋ ਗਿਆ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਸਾਈਨ ਇਨ ਕਰੋ।"

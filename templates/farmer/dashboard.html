@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Farmer Dashboard" %}{% endblock %}
+{% block content %}
+<div class="card card-alt">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem">
+    <div>
+      <h1>{% trans "Welcome" %}, {{ app_user.display_name }}</h1>
+      <p class="muted small">{% trans "Verification status" %}: {% include "_badge.html" with status=app_user.verification_status %}</p>
+    </div>
+    <div class="actions" style="margin-top:0">
+      <a class="btn btn-primary" href="/farmer/listings/new/">🌾 {% trans "Sell Produce" %}</a>
+      <a class="btn btn-secondary" href="/prices/">📊 {% trans "Check Market Prices" %}</a>
+      <a class="btn btn-secondary" href="/farmer/offers/">💬 {% trans "My Offers" %}</a>
+      <a class="btn btn-secondary" href="/orders/">📦 {% trans "My Orders" %}</a>
+      <a class="btn btn-secondary" href="/farmer/profile/">👤 {% trans "Profile & Farms" %}</a>
+      <a class="btn btn-secondary" href="/support/">🛟 {% trans "Get Help" %}</a>
+    </div>
+  </div>
+</div>
+
+{% if not profile %}
+  <div class="alert alert-warning">
+    {% trans "Please complete your farmer profile (village, district, state) so buyers can discover your produce by region." %}
+    <a href="/farmer/profile/" style="margin-left:0.5rem">{% trans "Complete Profile" %}</a>
+  </div>
+{% endif %}
+
+{% if pending_auths %}
+  <div class="alert alert-info-blue">
+    {% trans "You have pending FPO group authorisation requests. Review them in your profile before an FPO can act for you." %}
+    <a href="/farmer/profile/" style="margin-left:0.5rem">{% trans "Review Requests" %}</a>
+  </div>
+{% endif %}
+
+<div class="grid grid-2">
+  <section class="card">
+    <h2>{% trans "My Produce Listings" %}</h2>
+    {% for l in listings %}
+      <div class="card" style="padding:0.9rem;margin-bottom:0.75rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+          <strong>{{ l|crop_name }} — {{ l.available_quantity }} / {{ l.quantity }} {{ l|unit_name }}</strong>
+          {% include "_badge.html" with status=l.status %}
+        </div>
+        <div class="small muted">{{ l.village }}, {{ l.district }} · {% trans "Open offers" %}: {{ l.open_offers }}</div>
+        <div class="actions" style="margin-top:0.5rem">
+          <a class="btn btn-sm btn-secondary" href="/farmer/listings/{{ l.id }}/">{% trans "Manage" %}</a>
+        </div>
+      </div>
+    {% empty %}
+      <p class="muted">{% trans "You have no produce listings yet." %}</p>
+      <a class="btn btn-primary btn-sm" href="/farmer/listings/new/">{% trans "Create Your First Listing" %}</a>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>{% trans "Recent Offers Received" %}</h2>
+    {% for o in offers %}
+      <div class="card" style="padding:0.9rem;margin-bottom:0.75rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+          <strong>{{ o|crop_name }} — {{ o.buyer_org|default:"Buyer" }}</strong>
+          {% include "_badge.html" with status=o.status %}
+        </div>
+        {% if o.latest %}
+          <div class="small">
+            {% trans "Rate" %}: <strong>{{ o.latest.rate_paise|paise }}</strong> / {{ o.latest.rate_unit_id }} ·
+            {% trans "Qty" %}: {{ o.latest.quantity }} ·
+            {% trans "Est. Net" %}: <strong>{{ o.economics.net_paise|paise }}</strong>
+          </div>
+        {% endif %}
+        <div class="actions" style="margin-top:0.5rem">
+          <a class="btn btn-sm btn-primary" href="/farmer/offers/{{ o.id }}/">{% trans "Review & Compare" %}</a>
+        </div>
+      </div>
+    {% empty %}
+      <p class="muted">{% trans "No offers received yet." %}</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

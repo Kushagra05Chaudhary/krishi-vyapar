@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Compare & Respond to Offer" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/farmer/offers/">← {% trans "All Offers" %}</a>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{{ offer|crop_name }} — {{ offer.buyer_org|default:"Buyer" }}</h1>
+    <div>
+      {% include "_badge.html" with status=offer.status %}
+      {% include "_badge.html" with status=offer.buyer_verification %}
+    </div>
+  </div>
+  <p class="small muted">{% trans "Current version" %}: v{{ offer.current_version }} · {% trans "Awaiting" %}: {{ offer.awaiting }}</p>
+
+  {% with v=offer.latest econ=offer.latest.economics %}
+  <h2>{% trans "Transparent Offer Economics" %}</h2>
+  <dl class="kv">
+    <dt>{% trans "Quantity" %}</dt><dd>{{ v.quantity }} {{ v.rate_unit_id }}</dd>
+    <dt>{% trans "Offered Rate" %}</dt><dd>{{ v.rate_paise|paise }} / {{ v.rate_unit_id }}</dd>
+    <dt>{% trans "Estimated Gross Amount" %}</dt><dd>{{ econ.gross_paise|paise }}</dd>
+    <dt>{% trans "Delivery Responsibility" %}</dt><dd>{{ v.delivery_responsibility }} ({{ v.destination|default:"Farm pickup" }})</dd>
+    <dt>{% trans "Transport Payer & Stated Cost" %}</dt><dd>{{ v.transport_payer }} ({{ v.transport_cost_paise|paise }})</dd>
+    <dt>{% trans "Farmer Transport Deduction" %}</dt><dd>-{{ econ.farmer_transport_paise|paise }}</dd>
+    <dt>{% trans "Commission" %}</dt><dd>-{{ econ.commission_paise|paise }}</dd>
+    <dt>{% trans "Other Deductions" %} ({{ v.deduction_notes|default:"—" }})</dt><dd>-{{ econ.other_deductions_paise|paise }}</dd>
+    <dt class="total">{% trans "Estimated Net Amount to Farmer" %}</dt><dd class="total">{{ econ.net_paise|paise }}</dd>
+    <dt>{% trans "Payment Method & Deadline" %}</dt><dd>{{ v.payment_method }} · {{ v.payment_due_days }} {% trans "days" %}</dd>
+    <dt>{% trans "Quality / Weight Adjustment Terms" %}</dt><dd>{{ v.quality_adjustment_terms|default:"None stated" }}</dd>
+    <dt>{% trans "Offer Expires" %}</dt><dd>{{ v.expires_at|date:"Y-m-d H:i" }} UTC</dd>
+  </dl>
+  {% if v.notes %}<p class="small" style="margin-top:0.5rem"><strong>{% trans "Notes" %}:</strong> {{ v.notes }}</p>{% endif %}
+  {% endwith %}
+
+  {% if ref_cmp %}
+    <div class="alert alert-info-blue" style="margin-top:1rem">
+      <strong>{% trans "Market Reference Comparison" %}</strong>
+      {% if ref_cmp.reference.is_demo %}<span class="badge badge-warning">DEMO DATA</span>{% endif %}<br>
+      {{ ref_cmp.reference.market_name }} ({{ ref_cmp.reference.observed_on }} · {{ ref_cmp.reference.source_name }}):
+      <strong>{{ ref_cmp.scaled_ref_paise|paise }}</strong> / {{ ref_cmp.offer_unit_id }}
+      ({% if ref_cmp.diff_paise >= 0 %}+{% endif %}{{ ref_cmp.diff_paise|paise }} {% trans "vs offer rate" %}).
+      <div class="small">{% trans "Reference prices are indicative and not guaranteed farm-gate prices." %}</div>
+    </div>
+  {% else %}
+    <p class="small muted">{% trans "No compatible recent reference price record found for comparison." %}</p>
+  {% endif %}
+</div>
+
+{% if can_act %}
+  <div class="grid grid-2">
+    <div class="card card-alt">
+      <h2>{% trans "Accept Offer" %}</h2>
+      <p class="small">{% trans "Accepting reserves the listing quantity and creates a binding order snapshot with the exact terms above." %}</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="accept">
+        <div class="check-row">
+          <input id="id_confirm" type="checkbox" name="confirm_terms" value="1" required>
+          <label for="id_confirm" style="font-weight:600">{% trans "I have checked the rate, transport cost, all deductions, payment timing, and estimated net amount." %}</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">✓ {% trans "Confirm & Accept Offer" %}</button>
+      </form>
+
+      <form method="post" style="margin-top:1rem">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reject">
+        <div class="field"><label>{% trans "Rejection Reason (optional)" %}</label><input type="text" name="reason"></div>
+        <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Reject this offer?')">✕ {% trans "Reject Offer" %}</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>{% trans "Send Counter-Offer (New Version)" %}</h2>
+      <form method="post" data-offer-calc>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="counter">
+        <input type="hidden" name="rate_unit_id" value="{{ offer.latest.rate_unit_id }}">
+        <div class="field"><label>{% trans "Quantity" %}</label><input type="number" step="0.001" name="quantity" value="{{ offer.latest.quantity }}" required></div>
+        <div class="field"><label>{% trans "Rate (INR)" %}</label><input type="number" step="0.01" name="rate_rupees" required></div>
+        <div class="field">
+          <label>{% trans "Delivery" %}</label>
+          <select name="delivery_responsibility">
+            {% for d in delivery_options %}<option value="{{ d }}" {% if offer.latest.delivery_responsibility == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>{% trans "Transport Payer" %}</label>
+          <select name="transport_payer">
+            <option value="buyer" {% if offer.latest.transport_payer == "buyer" %}selected{% endif %}>buyer</option>
+            <option value="farmer" {% if offer.latest.transport_payer == "farmer" %}selected{% endif %}>farmer</option>
+          </select>
+        </div>
+        <div class="field"><label>{% trans "Transport Cost (INR)" %}</label><input type="number" step="0.01" name="transport_cost_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Commission (INR)" %}</label><input type="number" step="0.01" name="commission_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Other Deductions (INR)" %}</label><input type="number" step="0.01" name="other_deductions_rupees" value="0"></div>
+        <div class="field">
+          <label>{% trans "Payment Method" %}</label>
+          <select name="payment_method">
+            {% for m in payment_methods %}<option value="{{ m }}" {% if offer.latest.payment_method == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>{% trans "Payment Due Days" %}</label><input type="number" min="0" max="90" name="payment_due_days" value="{{ offer.latest.payment_due_days }}"></div>
+        <div class="field"><label>{% trans "Valid for (hours)" %}</label><input type="number" min="1" max="720" name="expires_in_hours" value="48"></div>
+        <div class="field"><label>{% trans "Notes" %}</label><input type="text" name="notes"></div>
+        <div class="alert alert-info-blue" data-calc-output></div>
+        <button type="submit" class="btn btn-secondary btn-block">⇄ {% trans "Send Counter-Offer" %}</button>
+      </form>
+    </div>
+  </div>
+{% endif %}
+
+<div class="card">
+  <h2>{% trans "Immutable Offer Version History" %}</h2>
+  {% for v in offer.versions %}
+    <div style="border-bottom:1px solid var(--border);padding:0.5rem 0">
+      <strong>v{{ v.version }}</strong> ({{ v.proposed_by_side }}) · {{ v.quantity }} {{ v.rate_unit_id }} @ {{ v.rate_paise|paise }} ·
+      {% trans "Est. Net" %}: {{ v.economics.net_paise|paise }} · <span class="muted small">{{ v.created_at|date:"Y-m-d H:i" }}</span>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

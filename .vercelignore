@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.venv/
+.pgdata/
+VERCEL.TXT
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+htmlcov/
+.coverage
+backup_*.json

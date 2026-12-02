@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Account & Privacy" %}{% endblock %}
+{% block content %}
+<h1>{% trans "Account & Privacy Settings" %}</h1>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Account Summary" %}</h2>
+    <dl class="kv">
+      <dt>{% trans "Name" %}</dt><dd>{{ app_user.display_name }}</dd>
+      <dt>{% trans "Username" %}</dt><dd>{{ app_user.username }}</dd>
+      <dt>{% trans "Email" %}</dt><dd>{{ app_user.email }}</dd>
+      <dt>{% trans "Role" %}</dt><dd>{{ app_user.role|role_label }}</dd>
+      <dt>{% trans "Verification" %}</dt><dd>{% include "_badge.html" with status=app_user.verification_status %}</dd>
+    </dl>
+    <p class="hint">{% trans "Platform verification is a manual staff check and is not a government endorsement." %}</p>
+    <form method="post" style="margin-top:1rem">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="language">
+      <div class="field">
+        <label for="id_lang">{% trans "Preferred Language" %}</label>
+        <select id="id_lang" name="language">
+          {% for code, label in supported_languages %}
+            <option value="{{ code }}" {% if app_user.preferred_language == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary">{% trans "Save Language" %}</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Data Correction or Account Closure" %}</h2>
+    <p class="small muted">{% trans "Request correction of personal details or close your account (transaction records may be retained as required by law)." %}</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="field">
+        <label for="id_kind">{% trans "Request Type" %}</label>
+        <select id="id_kind" name="action">
+          <option value="correction">{% trans "Request Data Correction" %}</option>
+          <option value="closure">{% trans "Request Account Closure" %}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="id_details">{% trans "Details" %}</label>
+        <textarea id="id_details" name="details" required placeholder="{% trans 'Explain what needs to be corrected or why you are closing your account.' %}"></textarea>
+      </div>
+      <button type="submit" class="btn btn-secondary">{% trans "Submit Request" %}</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>{% trans "Consent History" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>{% trans "Type" %}</th><th>{% trans "Notice Version" %}</th><th>{% trans "Granted" %}</th><th>{% trans "Source" %}</th><th>{% trans "Date" %}</th></tr></thead>
+      <tbody>
+        {% for c in consents %}
+          <tr><td>{{ c.consent_type }}</td><td>{{ c.notice_version }}</td><td>{{ c.granted }}</td><td>{{ c.source }}</td><td>{{ c.created_at|date:"Y-m-d H:i" }}</td></tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">{% trans "No consent records yet." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

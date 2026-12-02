@@ -1,0 +1,1 @@
+{% load ftm %}{% with b=status|status_badge %}<span class="badge badge-{{ b.tone }}"><span aria-hidden="true">{{ b.icon }}</span> {{ b.label }}</span>{% endwith %}

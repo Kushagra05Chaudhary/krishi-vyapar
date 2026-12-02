@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Disputes Queue" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Order Disputes Management" %}</h1>
+{% for d in disputes %}
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong><a href="/disputes/{{ d.id }}/">{{ d.order_reference }} — {{ d.category }}</a></strong>
+      {% include "_badge.html" with status=d.status %}
+    </div>
+    <p class="small">{{ d.description }}</p>
+    <form method="post" class="grid grid-3" style="align-items:flex-end">
+      {% csrf_token %}
+      <input type="hidden" name="dispute_id" value="{{ d.id }}">
+      <div class="field"><label>{% trans "Dispute Status" %}</label><select name="status"><option value="under_review">under_review</option><option value="resolved">resolved</option><option value="rejected">rejected</option></select></div>
+      <div class="field"><label>{% trans "Order Status After" %}</label><select name="final_order_status"><option value="">Restore ({{ d.order_status_before }})</option><option value="completed">completed</option><option value="cancelled">cancelled</option></select></div>
+      <div class="field"><label>{% trans "Resolution Summary" %}</label><input type="text" name="resolution" required></div>
+      <button type="submit" class="btn btn-primary btn-sm">{% trans "Save Resolution" %}</button>
+    </form>
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No disputes found." %}</p></div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{{ listing|crop_name }} — {% trans "Listing Details" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/farmer/dashboard/">← {% trans "Dashboard" %}</a>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{{ listing|crop_name }} {% if listing.variety_name %}({{ listing.variety_name }}){% endif %}</h1>
+    {% include "_badge.html" with status=listing.status %}
+  </div>
+  <dl class="kv">
+    <dt>{% trans "Available / Total Quantity" %}</dt><dd>{{ listing.available_quantity }} / {{ listing.quantity }} {{ listing|unit_name }}</dd>
+    <dt>{% trans "Grade" %}</dt><dd>{{ listing.grade_code|default:"—" }}</dd>
+    <dt>{% trans "Location" %}</dt><dd>{{ listing.village }}, {{ listing.district }}, {{ listing.state }}</dd>
+    <dt>{% trans "Available From" %}</dt><dd>{{ listing.available_from }}</dd>
+    <dt>{% trans "Pickup Preference" %}</dt><dd>{{ listing.pickup_terms }}</dd>
+    <dt>{% trans "Version" %}</dt><dd>v{{ listing.version }}</dd>
+  </dl>
+  {% if listing.notes %}<p style="margin-top:0.75rem">{{ listing.notes }}</p>{% endif %}
+
+  <div class="actions">
+    {% if listing.status in "draft,active,paused,partially_reserved" %}
+      <a class="btn btn-secondary" href="/farmer/listings/{{ listing.id }}/edit/">✎ {% trans "Edit Listing" %}</a>
+    {% endif %}
+    <form method="post" action="/farmer/listings/{{ listing.id }}/transition/" class="actions" style="margin-top:0">
+      {% csrf_token %}
+      {% if listing.status == "draft" or listing.status == "paused" %}
+        <button type="submit" name="target" value="active" class="btn btn-primary">{% trans "Publish / Resume" %}</button>
+      {% endif %}
+      {% if listing.status == "active" or listing.status == "partially_reserved" %}
+        <button type="submit" name="target" value="paused" class="btn btn-secondary">{% trans "Pause" %}</button>
+        <button type="submit" name="target" value="closed" class="btn btn-danger" onclick="return confirm('Close this listing?')">{% trans "Close" %}</button>
+      {% endif %}
+      {% if listing.status in "draft,active,paused" %}
+        <button type="submit" name="target" value="withdrawn" class="btn btn-danger" onclick="return confirm('Withdraw this listing?')">{% trans "Withdraw" %}</button>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>{% trans "Offers on This Listing" %} ({{ offers|length }})</h2>
+  {% for o in offers %}
+    <div style="border-bottom:1px solid var(--border);padding:0.7rem 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem">
+      <div>
+        <strong>{{ o.buyer_org|default:"Buyer" }}</strong> {% include "_badge.html" with status=o.status %}
+        {% if o.latest %}
+          <div class="small">{% trans "Rate" %}: {{ o.latest.rate_paise|paise }} · {% trans "Qty" %}: {{ o.latest.quantity }} · {% trans "Est. Net" %}: <strong>{{ o.economics.net_paise|paise }}</strong></div>
+        {% endif %}
+      </div>
+      <a class="btn btn-sm btn-primary" href="/farmer/offers/{{ o.id }}/">{% trans "Open Offer" %}</a>
+    </div>
+  {% empty %}
+    <p class="muted">{% trans "No offers received on this listing yet." %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

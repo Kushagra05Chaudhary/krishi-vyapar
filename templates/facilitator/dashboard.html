@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Field Facilitator" %}{% endblock %}
+{% block content %}
+<h1>{% trans "Field Facilitator — Assisted Action Log" %}</h1>
+<p class="small muted">{% trans "Facilitators must never impersonate farmers or accept offers without recorded permission." %}</p>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Record Assisted Onboarding / Support" %}</h2>
+    <form method="post">
+      {% csrf_token %}
+      <div class="field"><label>{% trans "Farmer Username" %}</label><input type="text" name="farmer_username" required></div>
+      <div class="field"><label>{% trans "Action Performed" %}</label><input type="text" name="action" required placeholder="Helped complete farmer profile"></div>
+      <div class="field"><label>{% trans "Farmer Permission Confirmation" %}</label><textarea name="permission_note" required placeholder="Farmer present in person and confirmed verbally"></textarea></div>
+      <button type="submit" class="btn btn-primary">{% trans "Log Assisted Action" %}</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>{% trans "Recent Assisted Actions" %}</h2>
+    {% for l in logs %}
+      <div style="border-bottom:1px solid var(--border);padding:0.45rem 0">
+        <strong>{{ l.username }}</strong>: {{ l.action }}<br>
+        <span class="small muted">{{ l.permission_note }} · {{ l.created_at|date:"Y-m-d H:i" }}</span>
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No assisted actions logged yet." %}</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

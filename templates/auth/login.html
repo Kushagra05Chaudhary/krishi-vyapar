@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Sign In" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:480px;margin:0 auto">
+  <h1>{% trans "Sign In" %}</h1>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <div class="field">
+      <label for="id_identifier">{% trans "Username or Email" %}</label>
+      <input id="id_identifier" type="text" name="identifier" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label for="id_password">{% trans "Password" %}</label>
+      <input id="id_password" type="password" name="password" autocomplete="current-password" required>
+    </div>
+    <div class="actions">
+      <button type="submit" class="btn btn-primary btn-block">{% trans "Sign In" %}</button>
+    </div>
+  </form>
+  <p class="small muted" style="margin-top:1rem">
+    {% trans "New here?" %} <a href="/auth/register/">{% trans "Create an account" %}</a> ·
+    <a href="/help/">{% trans "Need help signing in?" %}</a>
+  </p>
+</div>
+{% endblock %}

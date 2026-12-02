@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{{ listing|crop_name }} — {% trans "Listing" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/buyer/search/">← {% trans "Back to Search" %}</a></div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1>{{ listing|crop_name }}</h1>
+      {% include "_badge.html" with status=listing.status %}
+    </div>
+    <dl class="kv">
+      <dt>{% trans "Available Quantity" %}</dt><dd>{{ listing.available_quantity }} {{ listing|unit_name }}</dd>
+      <dt>{% trans "Variety / Grade" %}</dt><dd>{{ listing.variety_name|default:"—" }} / {{ listing.grade_code|default:"—" }}</dd>
+      <dt>{% trans "Region" %}</dt><dd>{{ listing.village }}, {{ listing.district }}, {{ listing.state }}</dd>
+      <dt>{% trans "Available From" %}</dt><dd>{{ listing.available_from }}</dd>
+      <dt>{% trans "Pickup Preference" %}</dt><dd>{{ listing.pickup_terms }}</dd>
+      <dt>{% trans "Seller" %}</dt><dd>{{ listing.farmer_first_name }} ({% trans "Verification" %}: {{ listing.farmer_verification }})</dd>
+    </dl>
+    <p class="hint">{% trans "Private contact details remain hidden until terms are accepted into an order." %}</p>
+    {% if listing.notes %}<p>{{ listing.notes }}</p>{% endif %}
+
+    <hr>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="report">
+      <div class="field"><label>{% trans "Report suspicious or inaccurate listing" %}</label><input type="text" name="reason" placeholder="{% trans 'Reason' %}" required></div>
+      <button type="submit" class="btn btn-secondary btn-sm">⚑ {% trans "Report Listing" %}</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Submit Structured Offer" %}</h2>
+    {% if app_user.role != "buyer" %}
+      <p class="muted">{% trans "Sign in as a verified buyer to submit offers." %}</p>
+    {% elif app_user.verification_status != "approved" %}
+      <div class="alert alert-warning">{% trans "Offer submission is enabled after staff approves your buyer verification." %}</div>
+    {% else %}
+      <form method="post" action="/buyer/listings/{{ listing.id }}/offer/" data-offer-calc>
+        {% csrf_token %}
+        <input type="hidden" name="rate_unit_id" value="{{ listing.unit_id }}">
+        <div class="field"><label>{% trans "Quantity" %} ({{ listing|unit_name }})</label><input type="number" step="0.001" max="{{ listing.available_quantity }}" name="quantity" value="{{ listing.available_quantity }}" required></div>
+        <div class="field"><label>{% trans "Rate (INR per unit)" %}</label><input type="number" step="0.01" name="rate_rupees" required></div>
+        <div class="field">
+          <label>{% trans "Pickup / Delivery Responsibility" %}</label>
+          <select name="delivery_responsibility">
+            {% for d in delivery_options %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>{% trans "Destination" %}</label><input type="text" name="destination" placeholder="{% trans 'Mandi / warehouse' %}"></div>
+        <div class="field">
+          <label>{% trans "Who Pays Transport" %}</label>
+          <select name="transport_payer"><option value="buyer">buyer</option><option value="farmer">farmer</option></select>
+        </div>
+        <div class="field"><label>{% trans "Transport Cost (INR)" %}</label><input type="number" step="0.01" name="transport_cost_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Commission (INR)" %}</label><input type="number" step="0.01" name="commission_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Other Deductions (INR)" %}</label><input type="number" step="0.01" name="other_deductions_rupees" value="0"></div>
+        <div class="field"><label>{% trans "Deduction Explanation" %}</label><input type="text" name="deduction_notes"></div>
+        <div class="field"><label>{% trans "Quality / Moisture Adjustment Terms" %}</label><input type="text" name="quality_adjustment_terms"></div>
+        <div class="field">
+          <label>{% trans "Payment Method" %}</label>
+          <select name="payment_method">{% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select>
+        </div>
+        <div class="field"><label>{% trans "Payment Deadline (days)" %}</label><input type="number" min="0" max="90" name="payment_due_days" value="2"></div>
+        <div class="field"><label>{% trans "Offer Valid For (hours)" %}</label><input type="number" min="1" max="720" name="expires_in_hours" value="48"></div>
+        <div class="field"><label>{% trans "Notes" %}</label><textarea name="notes"></textarea></div>
+        <div class="alert alert-info-blue" data-calc-output></div>
+        <button type="submit" class="btn btn-primary btn-block">{% trans "Submit Offer" %}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

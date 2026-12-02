@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Staff Operations Portal" %}{% endblock %}
+{% block content %}
+<div class="card card-alt">
+  <h1>{% trans "Staff Operations Portal" %}</h1>
+  <p class="small muted">{% trans "Role" %}: <strong>{{ app_user.role|role_label }}</strong> · {% trans "Backed by Supabase PostgreSQL service functions (no Django Admin)." %}</p>
+  <div class="actions">
+    {% if app_user|has_perm:"verification.review" %}<a class="btn btn-secondary btn-sm" href="/staff/verifications/">{% trans "Verifications" %}</a>{% endif %}
+    {% if app_user|has_perm:"listing.moderate" %}<a class="btn btn-secondary btn-sm" href="/staff/listings/">{% trans "Listing Moderation" %}</a>{% endif %}
+    {% if app_user|has_perm:"price.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/prices/">{% trans "Market Prices & CSV" %}</a>{% endif %}
+    {% if app_user|has_perm:"reference.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/reference/">{% trans "Reference Data" %}</a>{% endif %}
+    {% if app_user|has_perm:"support.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/support/">{% trans "Support Queue" %}</a>{% endif %}
+    {% if app_user|has_perm:"dispute.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/disputes/">{% trans "Disputes" %}</a>{% endif %}
+    {% if app_user|has_perm:"payment.verify" %}<a class="btn btn-secondary btn-sm" href="/staff/payments/">{% trans "Payment Verification" %}</a>{% endif %}
+    <a class="btn btn-secondary btn-sm" href="/staff/users/">{% trans "Users & Recovery" %}</a>
+    {% if app_user|has_perm:"audit.view" %}<a class="btn btn-secondary btn-sm" href="/staff/audit/">{% trans "Audit & Push Errors" %}</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid grid-3">
+  {% for key, val in metrics.items %}
+    <div class="card">
+      <div class="muted small">{{ key|title }}</div>
+      <div style="font-size:1.8rem;font-weight:800;color:var(--primary)">{{ val }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+{% if app_user|has_perm:"reports.export" %}
+  <div class="card">
+    <h2>{% trans "Audited Operational CSV Reports" %}</h2>
+    <form method="post" action="/staff/export/" class="actions">
+      {% csrf_token %}
+      <button type="submit" name="dataset" value="orders" class="btn btn-secondary btn-sm">{% trans "Export Orders CSV" %}</button>
+      <button type="submit" name="dataset" value="listings" class="btn btn-secondary btn-sm">{% trans "Export Listings CSV" %}</button>
+      <button type="submit" name="dataset" value="market_prices" class="btn btn-secondary btn-sm">{% trans "Export Prices CSV" %}</button>
+      <button type="submit" name="dataset" value="verifications" class="btn btn-secondary btn-sm">{% trans "Export Users/Verifications CSV" %}</button>
+    </form>
+  </div>
+{% endif %}
+{% endblock %}

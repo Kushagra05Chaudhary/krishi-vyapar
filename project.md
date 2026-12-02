@@ -1,0 +1,23 @@
+# Project Summary — Farmer-to-Market Digital Platform
+
+- **Requirements Baseline:** `Farmer_to_Market_SRS.md` (v1.4)
+- **Architecture:** Modular Django monolith + DRF + Supabase PostgreSQL (`app` schema) + Supabase Auth JWTs + in-app notifications / optional browser Web Push.
+- **Target Hosting:** Vercel Hobby (permitted non-commercial academic/demo use only).
+- **Documentation Index:**
+  - [Implementation Plan](docs/implementation-plan.md)
+  - [Architecture](docs/architecture.md)
+  - [PostgreSQL Data Model](docs/postgres-data-model.md)
+  - [PostgreSQL RLS Policies](docs/postgres-rls-policies.md)
+  - [Roles & Permissions](docs/roles-permissions.md)
+  - [OpenAPI Contract](docs/api-openapi.yaml)
+  - [Security & Threat Model](docs/security.md)
+  - [Notifications](docs/notifications.md)
+  - [Zero-Billing Setup](docs/zero-billing-setup.md)
+  - [Vercel Deployment](docs/vercel-deployment.md)
+  - [Backup & Restore](docs/backup-restore.md)
+  - [Test Plan](docs/test-plan.md)
+  - [Translations Glossary](docs/translations-glossary.md)
+  - [Farmer User Guide](docs/user-guide-farmer.md)
+  - [Buyer User Guide](docs/user-guide-buyer.md)
+  - [Requirements Traceability](requirements-traceability.md)
+  - [Known Limitations](KNOWN_LIMITATIONS.md)

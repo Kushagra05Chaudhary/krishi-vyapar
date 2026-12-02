@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "My Offers" %}{% endblock %}
+{% block content %}
+<h1>{% trans "Offers Received" %}</h1>
+<p class="muted small">{% trans "Compare rates, deductions, transport costs, and estimated net proceeds before deciding." %}</p>
+{% for o in offers %}
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem">
+      <strong>{{ o|crop_name }} — {{ o.buyer_org|default:"Buyer" }}</strong>
+      <span>{% include "_badge.html" with status=o.status %}</span>
+    </div>
+    {% if o.latest %}
+      <dl class="kv" style="margin-top:0.5rem">
+        <dt>{% trans "Quantity & Rate" %}</dt><dd>{{ o.latest.quantity }} × {{ o.latest.rate_paise|paise }} / {{ o.latest.rate_unit_id }}</dd>
+        <dt>{% trans "Gross Amount" %}</dt><dd>{{ o.economics.gross_paise|paise }}</dd>
+        <dt>{% trans "Total Deductions & Farmer Transport" %}</dt><dd>-{{ o.economics.total_deductions_paise|paise }}</dd>
+        <dt class="total">{% trans "Estimated Net Proceeds" %}</dt><dd class="total">{{ o.economics.net_paise|paise }}</dd>
+      </dl>
+    {% endif %}
+    <div class="actions">
+      <a class="btn btn-primary btn-sm" href="/farmer/offers/{{ o.id }}/">{% trans "View Full Terms & Respond" %}</a>
+    </div>
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No offers received yet." %}</p></div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% if is_edit %}{% trans "Edit Listing" %}{% else %}{% trans "Create Produce Listing" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/farmer/dashboard/">← {% trans "Cancel & Back" %}</a>
+</div>
+
+<h1>{% if is_edit %}{% trans "Edit Produce Listing" %}{% else %}{% trans "Sell Produce — Create Listing" %}{% endif %}</h1>
+<p class="muted small">{% trans "Text-first listing (no photo upload required). Review the translated preview before publishing." %}</p>
+
+{% if preview %}
+  <div class="card card-alt">
+    <h2>{% trans "Listing Preview" %}</h2>
+    <dl class="kv">
+      <dt>{% trans "Crop" %}</dt><dd>{{ preview.crop|crop_name }}</dd>
+      <dt>{% trans "Quantity" %}</dt><dd>{{ preview.quantity }} {{ preview.unit|unit_name }}</dd>
+      <dt>{% trans "Location" %}</dt><dd>{{ preview.village }}, {{ preview.district }}, {{ preview.state }}</dd>
+      <dt>{% trans "Available From" %}</dt><dd>{{ preview.available_from }}</dd>
+      <dt>{% trans "Pickup / Delivery" %}</dt><dd>{{ preview.pickup_terms }}</dd>
+    </dl>
+    <p class="small">{{ preview.notes }}</p>
+  </div>
+{% endif %}
+
+<div class="card">
+  <form method="post" data-persist-draft>
+    {% csrf_token %}
+    {% if auth_farmers %}
+      <div class="field">
+        <label for="id_farmer_uid">{% trans "Represented Farmer" %}</label>
+        <select id="id_farmer_uid" name="farmer_uid" required>
+          {% for f in auth_farmers %}
+            <option value="{{ f.uid }}" {% if form_data.farmer_uid == f.uid|stringformat:"s" %}selected{% endif %}>{{ f.display_name }} ({{ f.username }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+
+    <div class="grid grid-2">
+      <div class="field">
+        <label for="id_crop">{% trans "Crop" %}</label>
+        <select id="id_crop" name="crop_id" required>
+          <option value="">— {% trans "Select Crop" %} —</option>
+          {% for c in crops %}
+            <option value="{{ c.id }}" {% if form_data.crop_id == c.id %}selected{% endif %}>{{ c|crop_name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.crop_id %}<div class="field-error">{{ errors.crop_id|join:", " }}</div>{% endif %}
+      </div>
+
+      <div class="field">
+        <label for="id_variety">{% trans "Variety (if known)" %}</label>
+        <select id="id_variety" name="variety_id">
+          <option value="">— {% trans "Optional" %} —</option>
+          {% for v in varieties %}
+            <option value="{{ v.id }}" {% if form_data.variety_id == v.id %}selected{% endif %}>{{ v.crop_id }}: {{ v.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.variety_id %}<div class="field-error">{{ errors.variety_id|join:", " }}</div>{% endif %}
+      </div>
+
+      <div class="field">
+        <label for="id_grade">{% trans "Quality / Grade (if known)" %}</label>
+        <select id="id_grade" name="grade_id">
+          <option value="">— {% trans "Optional" %} —</option>
+          {% for g in grades %}
+            <option value="{{ g.id }}" {% if form_data.grade_id == g.id %}selected{% endif %}>{{ g.code }} — {{ g.description }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="id_pickup">{% trans "Pickup / Delivery Preference" %}</label>
+        <select id="id_pickup" name="pickup_terms" required>
+          <option value="buyer_picks_up" {% if form_data.pickup_terms == "buyer_picks_up" %}selected{% endif %}>{% trans "Buyer picks up from farm/village" %}</option>
+          <option value="farmer_delivers" {% if form_data.pickup_terms == "farmer_delivers" %}selected{% endif %}>{% trans "Farmer delivers to nearby market" %}</option>
+          <option value="negotiable" {% if form_data.pickup_terms == "negotiable" %}selected{% endif %}>{% trans "Negotiable" %}</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="id_qty">{% trans "Quantity" %}</label>
+        <input id="id_qty" type="number" step="0.001" min="0.001" name="quantity" value="{{ form_data.quantity|default:'' }}" required>
+        {% if errors.quantity %}<div class="field-error">{{ errors.quantity|join:", " }}</div>{% endif %}
+      </div>
+
+      <div class="field">
+        <label for="id_unit">{% trans "Unit" %}</label>
+        <select id="id_unit" name="unit_id" required>
+          {% for u in units %}
+            <option value="{{ u.id }}" {% if form_data.unit_id == u.id %}selected{% endif %}>{{ u|unit_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="id_village">{% trans "Village / Approximate Pickup Place" %}</label>
+        <input id="id_village" type="text" name="village" value="{{ form_data.village|default:'' }}" required>
+      </div>
+      <div class="field">
+        <label for="id_district">{% trans "District" %}</label>
+        <input id="id_district" type="text" name="district" value="{{ form_data.district|default:'' }}" required>
+      </div>
+      <div class="field">
+        <label for="id_state">{% trans "State" %}</label>
+        <input id="id_state" type="text" name="state" value="{{ form_data.state|default:'' }}" required>
+      </div>
+      <div class="field">
+        <label for="id_avail">{% trans "Available / Harvest Date" %}</label>
+        <input id="id_avail" type="date" name="available_from" value="{{ form_data.available_from|default:'' }}" required>
+        {% if errors.available_from %}<div class="field-error">{{ errors.available_from|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="id_notes">{% trans "Notes (moisture, bags, pickup timing — optional)" %}</label>
+      <textarea id="id_notes" name="notes">{{ form_data.notes|default:'' }}</textarea>
+    </div>
+
+    <div class="actions">
+      {% if is_edit %}
+        <button type="submit" class="btn btn-primary">{% trans "Save Changes" %}</button>
+      {% else %}
+        <button type="submit" name="step" value="preview" class="btn btn-secondary">{% trans "Preview Listing" %}</button>
+        <button type="submit" name="step" value="draft" class="btn btn-secondary">{% trans "Save Draft" %}</button>
+        <button type="submit" name="step" value="publish" class="btn btn-primary">{% trans "Publish Listing" %}</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

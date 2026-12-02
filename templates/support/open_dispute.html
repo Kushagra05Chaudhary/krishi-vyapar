@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Open Order Dispute" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/orders/{{ order.id }}/">← {% trans "Back to Order" %}</a></div>
+<div class="card" style="max-width:600px">
+  <h1>{% trans "Raise Dispute for Order" %} {{ order.reference }}</h1>
+  <p class="small muted">{% trans "Opening a dispute pauses normal order transitions until a dispute officer reviews written notes and order history." %}</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field"><label>{% trans "Category" %}</label><select name="category">{% for c in categories %}<option value="{{ c }}">{{ c|title }}</option>{% endfor %}</select></div>
+    <div class="field"><label>{% trans "Description" %}</label><textarea name="description" required></textarea></div>
+    <button type="submit" class="btn btn-danger">{% trans "Submit Dispute" %}</button>
+  </form>
+</div>
+{% endblock %}
