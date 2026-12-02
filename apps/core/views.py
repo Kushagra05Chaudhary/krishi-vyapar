@@ -17,7 +17,7 @@ SUPPORTED = {code for code, _ in settings.LANGUAGES}
 @require_GET
 def landing(request):
     crops = catalog.crops()[:8]
-    return render(request, "public/landing.html", {"crops": crops})
+    return render(request, "pages/landing.html", {"crops": crops})
 
 
 @require_POST
@@ -43,17 +43,17 @@ def set_language(request):
 
 @require_GET
 def help_page(request):
-    return render(request, "public/help.html")
+    return render(request, "pages/help.html")
 
 
 @require_GET
 def privacy_page(request):
-    return render(request, "public/privacy.html")
+    return render(request, "pages/privacy.html")
 
 
 @require_GET
 def terms_page(request):
-    return render(request, "public/terms.html")
+    return render(request, "pages/terms.html")
 
 
 @require_GET
