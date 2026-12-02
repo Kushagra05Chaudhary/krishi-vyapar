@@ -50,6 +50,8 @@ def register_view(request):
         except DomainError as exc:
             errors = exc.errors
             messages.error(request, exc.message)
+        except (auth.AuthError, auth.AuthUnavailable) as exc:
+            messages.error(request, str(exc) or _("Registration is temporarily unavailable. Please try again."))
     return render(
         request,
         "auth/register.html",
@@ -72,8 +74,8 @@ def login_view(request):
             resp = redirect(next_url)
             resp.set_cookie("ftm_lang", user["preferred_language"], max_age=60 * 60 * 24 * 365, samesite="Lax")
             return resp
-        except auth.AuthError as exc:
-            messages.error(request, str(exc))
+        except (auth.AuthError, auth.AuthUnavailable) as exc:
+            messages.error(request, str(exc) or _("Authentication service temporarily unavailable."))
     return render(request, "auth/login.html", {"next_url": next_url})
 
 
