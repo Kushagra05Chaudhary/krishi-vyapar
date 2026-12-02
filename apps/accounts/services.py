@@ -94,24 +94,25 @@ def resolve_email(identifier: str) -> str | None:
 def login(identifier, password, ip="0.0.0.0"):
     """Returns (user, Session). Raises auth.AuthError with a generic message on any failure."""
     ident = (identifier or "").strip().lower()
-    if auth.is_locked(ident, ip):
-        raise auth.AuthError(_("Too many attempts. Please wait 15 minutes and try again."))
-    failures = auth.recent_failures(ident, ip)
-    auth.progressive_delay(failures)
+    # Rate limiting / login throttling disabled (commented out):
+    # if auth.is_locked(ident, ip):
+    #     raise auth.AuthError(_("Too many attempts. Please wait 15 minutes and try again."))
+    # failures = auth.recent_failures(ident, ip)
+    # auth.progressive_delay(failures)
     email = resolve_email(ident) or f"unknown-{abs(hash(ident))}@invalid.invalid"
     generic = _("Login failed. Check your username/email and password.")
     try:
         session = auth.provider().sign_in(email, password or "")
     except auth.AuthError:
-        auth.record_attempt(ident, ip, False)
+        # auth.record_attempt(ident, ip, False)
         raise auth.AuthError(generic)
     user = get_user(session.uid)
     if not user or user["account_status"] != "active":
         auth.provider().sign_out(session.access_token)
-        auth.record_attempt(ident, ip, False)
+        # auth.record_attempt(ident, ip, False)
         # Suspended/closed accounts get the same generic message plus a help hint.
         raise auth.AuthError(generic)
-    auth.record_attempt(ident, ip, True)
+    # auth.record_attempt(ident, ip, True)
     audit.record(user["uid"], "account.login", "user", user["uid"])
     return user, session
 
