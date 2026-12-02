@@ -13,3 +13,6 @@ htmlcov/
 backup_*.json
 VERCEL.TXT
 .vercel/
+
+.vercel
+.env*
