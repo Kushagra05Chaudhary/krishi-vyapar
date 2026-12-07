@@ -54,8 +54,15 @@ def test_login_throttling_lockout_and_non_revealing_errors(make_user, api_client
     assert r_locked.status_code == 401
     assert "15" in r_locked.json()["error"]["message"]
 
-    # Another user from a different IP is not locked out and can sign in normally
+    # Another user from a different IP: 1 failure followed by valid login clears identifier failures
     make_user("farmer_ok", role=roles.FARMER)
+    r_one_fail = api_client.post(
+        "/api/v1/auth/login/",
+        {"identifier": "farmer_ok", "password": "wrong"},
+        format="json",
+        REMOTE_ADDR="10.0.0.2",
+    )
+    assert r_one_fail.status_code == 401
     r_ok = api_client.post(
         "/api/v1/auth/login/",
         {"identifier": "farmer_ok", "password": "StrongPassword123"},
@@ -64,6 +71,18 @@ def test_login_throttling_lockout_and_non_revealing_errors(make_user, api_client
     )
     assert r_ok.status_code == 200
     assert "access_token" in r_ok.json()
+    assert auth.recent_failures("farmer_ok", "10.0.0.3") == 0
+
+    # Web login path also enforces lockout for the locked account
+    from django.test import Client
+
+    web = Client()
+    r_web_locked = web.post(
+        "/auth/login/",
+        {"identifier": "farmer_lock", "password": "StrongPassword123"},
+    )
+    assert r_web_locked.status_code == 200
+    assert b"15" in r_web_locked.content
 
 
 def test_protected_api_rejects_missing_invalid_and_logged_out_tokens(make_user, auth_token, api_client):
