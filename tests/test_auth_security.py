@@ -54,6 +54,17 @@ def test_login_throttling_lockout_and_non_revealing_errors(make_user, api_client
     assert r_locked.status_code == 401
     assert "15" in r_locked.json()["error"]["message"]
 
+    # Another user from a different IP is not locked out and can sign in normally
+    make_user("farmer_ok", role=roles.FARMER)
+    r_ok = api_client.post(
+        "/api/v1/auth/login/",
+        {"identifier": "farmer_ok", "password": "StrongPassword123"},
+        format="json",
+        REMOTE_ADDR="10.0.0.2",
+    )
+    assert r_ok.status_code == 200
+    assert "access_token" in r_ok.json()
+
 
 def test_protected_api_rejects_missing_invalid_and_logged_out_tokens(make_user, auth_token, api_client):
     assert api_client.get("/api/v1/auth/me/").status_code == 401

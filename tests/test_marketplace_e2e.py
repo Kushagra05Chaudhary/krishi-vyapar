@@ -25,10 +25,10 @@ def test_public_landing_and_language_switching(web_client):
 
     r_switch = web_client.post("/language/", {"language": "pa", "next": "/"}, follow=True)
     assert r_switch.status_code == 200
-    assert "ਕਿਸਾਨ-ਤੋਂ-ਮੰਡੀ".encode("utf-8") in r_switch.content
+    assert "ਕ੍ਰਿਸ਼ੀ ਵਪਾਰ".encode("utf-8") in r_switch.content
 
     r_hi = web_client.post("/language/", {"language": "hi", "next": "/"}, follow=True)
-    assert "किसान-से-मंडी".encode("utf-8") in r_hi.content
+    assert "कृषि व्यापार".encode("utf-8") in r_hi.content
 
 
 def test_full_marketplace_lifecycle_and_staff_portal(make_user, web_client):
