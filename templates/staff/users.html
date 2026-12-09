@@ -8,13 +8,27 @@
 {% if app_user|has_perm:"account.recover" %}
   <div class="card">
     <h2>{% trans "Staff-Assisted Password Recovery (FR-014)" %}</h2>
-    <form method="post" class="grid grid-3" style="align-items:flex-end">
-      {% csrf_token %}<input type="hidden" name="action" value="recover">
+    <p class="small muted">{% trans "Preferred: verify the user's identity and trigger a reset email so staff never see or set passwords." %}</p>
+    <form method="post" class="grid grid-3" style="align-items:flex-end;margin-bottom:1rem">
+      {% csrf_token %}<input type="hidden" name="action" value="recover_email">
       <div class="field"><label>{% trans "Username" %}</label><input type="text" name="username" required></div>
-      <div class="field"><label>{% trans "New Temporary Password" %}</label><input type="password" name="new_password" minlength="10" required></div>
-      <div class="field"><label>{% trans "Identity Check Performed" %}</label><input type="text" name="identity_check_note" required placeholder="Verified in person at FPO office"></div>
-      <button type="submit" class="btn btn-secondary btn-sm">{% trans "Reset Password (Audited)" %}</button>
+      <div class="field"><label>{% trans "Identity Check Performed" %}</label><input type="text" name="identity_check_note" minlength="10" required placeholder="Verified in person at FPO office"></div>
+      <button type="submit" class="btn btn-primary btn-sm">{% trans "Send Recovery Email (Audited)" %}</button>
     </form>
+
+    {% if staff_recovery_configured %}
+      <hr style="border:none;border-top:1px solid var(--border);margin:0.8rem 0">
+      <p class="small muted">{% trans "Fallback when user cannot receive email: set a temporary password only after offline identity verification." %}</p>
+      <form method="post" class="grid grid-3" style="align-items:flex-end">
+        {% csrf_token %}<input type="hidden" name="action" value="recover">
+        <div class="field"><label>{% trans "Username" %}</label><input type="text" name="username" required></div>
+        <div class="field"><label>{% trans "New Temporary Password" %}</label><input type="password" name="new_password" minlength="10" required></div>
+        <div class="field"><label>{% trans "Identity Check Performed" %}</label><input type="text" name="identity_check_note" minlength="10" required placeholder="Verified in person at FPO office"></div>
+        <button type="submit" class="btn btn-secondary btn-sm">{% trans "Set Temporary Password (Audited)" %}</button>
+      </form>
+    {% else %}
+      <p class="small muted">{% trans "Direct temporary-password reset is currently unavailable because SUPABASE_SERVICE_ROLE_KEY is not configured on the server; use Send Recovery Email instead." %}</p>
+    {% endif %}
   </div>
 {% endif %}
 
@@ -37,20 +51,20 @@
 <div class="card">
   <h2>{% trans "Search Users" %}</h2>
   <form method="get" class="actions" style="margin-bottom:1rem">
-    <input type="text" name="q" value="{{ q }}" placeholder="{% trans 'Username, name, or email' %}" style="max-width:300px">
+    <input type="text" name="q" value="{{ q }}" placeholder="{% if can_manage_roles %}{% trans 'Username, name, or email' %}{% else %}{% trans 'Username or name' %}{% endif %}" style="max-width:300px">
     <button type="submit" class="btn btn-secondary btn-sm">{% trans "Search" %}</button>
   </form>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Verification</th><th>Account</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Verification</th><th>Account</th><th>Actions</th></tr></thead>
       <tbody>
         {% for u in users %}
           <tr>
-            <td>{{ u.username }}</td><td>{{ u.display_name }}</td><td>{{ u.role|role_label }}</td>
+            <td>{{ u.username }}</td><td>{{ u.display_name }}</td><td>{{ u.email_masked }}</td><td>{{ u.role|role_label }}</td>
             <td>{% include "_badge.html" with status=u.verification_status %}</td>
             <td>{% include "_badge.html" with status=u.account_status %}</td>
             <td>
-              {% if app_user|has_perm:"roles.manage" and u.uid != app_user.uid %}
+              {% if can_manage_roles and u.uid != app_user.uid %}
                 <form method="post" style="display:inline-flex;gap:0.25rem;flex-wrap:wrap">
                   {% csrf_token %}<input type="hidden" name="action" value="role"><input type="hidden" name="uid" value="{{ u.uid }}">
                   <select name="role" style="min-height:34px;padding:0.2rem">{% for code, lbl in all_roles.items %}<option value="{{ code }}" {% if u.role == code %}selected{% endif %}>{{ code }}</option>{% endfor %}</select>

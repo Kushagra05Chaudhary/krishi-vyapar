@@ -3,10 +3,23 @@
 {% block title %}{% trans "Transporter Dashboard" %}{% endblock %}
 {% block content %}
 <div class="card card-alt">
-  <h1>{% trans "Assigned Transport Jobs" %}</h1>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{% trans "Assigned Transport Jobs" %}</h1>
+    <div>
+      {% trans "Verification" %}: {% include "_badge.html" with status=app_user.verification_status %}
+    </div>
+  </div>
   <p class="small muted">{% trans "Only jobs assigned to you are shown here." %}</p>
   <a class="btn btn-secondary btn-sm" href="/transporter/profile/">🚚 {% trans "Transporter Profile" %}</a>
 </div>
+
+{% if not completeness.complete %}
+  <div class="alert alert-info-blue">
+    <strong>{% trans "Complete Your Transporter Profile" %}:</strong>
+    {% trans "Please finish your vehicle type and contact details so verification staff and farmers can review your profile." %}
+    <a href="/transporter/profile/">{% trans "Update Profile" %}</a>
+  </div>
+{% endif %}
 
 {% for j in jobs %}
   <div class="card">

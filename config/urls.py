@@ -24,6 +24,8 @@ urlpatterns = [
     # Auth & account
     path("auth/register/", acc_views.register_view, name="register"),
     path("auth/login/", acc_views.login_view, name="login"),
+    path("auth/recover/", acc_views.recover_view, name="recover"),
+    path("auth/reset-password/", acc_views.reset_password_view, name="reset_password"),
     path("auth/logout/", acc_views.logout_view, name="logout"),
     path("account/", acc_views.account_view, name="account"),
 
@@ -75,14 +77,24 @@ urlpatterns = [
     # Custom Staff Portal (PostgreSQL service-backed, no Django Admin)
     path("staff/", staff_views.staff_home, name="staff_home"),
     path("staff/verifications/", staff_views.staff_verifications, name="staff_verifications"),
+    path("staff/verifications/<uuid:subject_uid>/", staff_views.staff_verification_detail, name="staff_verification_detail"),
     path("staff/listings/", staff_views.staff_listings, name="staff_listings"),
     path("staff/prices/", staff_views.staff_prices, name="staff_prices"),
     path("staff/reference/", staff_views.staff_reference, name="staff_reference"),
+    path("staff/orders/", staff_views.staff_orders, name="staff_orders"),
+    path("staff/orders/<uuid:order_id>/", staff_views.staff_order_detail, name="staff_order_detail"),
+    path("staff/offers/", staff_views.staff_offers, name="staff_offers"),
+    path("staff/offers/<uuid:offer_id>/", staff_views.staff_offer_detail, name="staff_offer_detail"),
+    path("staff/transport/", staff_views.staff_transport, name="staff_transport"),
+    path("staff/profiles/", staff_views.staff_profiles, name="staff_profiles"),
+    path("staff/profiles/<uuid:uid>/", staff_views.staff_profile_detail, name="staff_profile_detail"),
+    path("staff/consents/", staff_views.staff_consents, name="staff_consents"),
     path("staff/support/", staff_views.staff_support, name="staff_support"),
     path("staff/disputes/", staff_views.staff_disputes, name="staff_disputes"),
     path("staff/payments/", staff_views.staff_payments, name="staff_payments"),
     path("staff/users/", staff_views.staff_users, name="staff_users"),
     path("staff/audit/", staff_views.staff_audit, name="staff_audit"),
+    path("staff/system/", staff_views.staff_system_health, name="staff_system_health"),
     path("staff/export/", staff_views.staff_export, name="staff_export"),
 
     # Versioned REST API

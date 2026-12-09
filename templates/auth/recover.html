@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Reset Password" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:480px;margin:0 auto">
+  <h1>{% trans "Reset Your Password" %}</h1>
+  <p class="small muted">{% trans "Enter your username or email address. If an active account matches, recovery instructions will be emailed to you." %}</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field">
+      <label for="id_recover_identifier">{% trans "Username or Email" %}</label>
+      <input id="id_recover_identifier" type="text" name="identifier" autocomplete="username" required>
+    </div>
+    <div class="actions">
+      <button type="submit" class="btn btn-primary btn-block">{% trans "Send Recovery Email" %}</button>
+    </div>
+  </form>
+  <p class="small muted" style="margin-top:1rem">
+    <a href="/auth/login/">← {% trans "Back to Sign In" %}</a>
+  </p>
+</div>
+{% endblock %}

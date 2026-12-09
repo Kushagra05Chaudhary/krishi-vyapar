@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Staff Offers Console" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Offers Console (Read-Only)" %}</h1>
+
+<div class="card">
+  <form method="get" class="grid grid-3">
+    <div class="field"><label>{% trans "Offer ID, Crop, or District" %}</label><input type="text" name="q" value="{{ filters.q }}"></div>
+    <div class="field"><label>{% trans "Buyer or Farmer" %}</label><input type="text" name="party" value="{{ filters.party }}"></div>
+    <div class="field">
+      <label>{% trans "Status" %}</label>
+      <select name="status">
+        <option value="">{% trans "All statuses" %}</option>
+        {% for st in statuses %}<option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="actions"><button type="submit" class="btn btn-primary btn-sm">{% trans "Filter Offers" %}</button></div>
+  </form>
+</div>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr><th>Crop & District</th><th>Farmer</th><th>Buyer</th><th>Latest Terms</th><th>Version</th><th>Status</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+      {% for o in offers %}
+        <tr>
+          <td>{{ o.crop_name_en }} · {{ o.district }}</td>
+          <td>{{ o.farmer_name }} ({{ o.farmer_username }})</td>
+          <td>{{ o.buyer_org|default:o.buyer_name }} ({{ o.buyer_username }})</td>
+          <td>{% if o.latest %}{{ o.latest.quantity }} × {{ o.latest.rate_paise|paise }}{% else %}—{% endif %}</td>
+          <td>v{{ o.current_version }}</td>
+          <td>{% include "_badge.html" with status=o.status %}</td>
+          <td><a class="btn btn-secondary btn-sm" href="/staff/offers/{{ o.id }}/">{% trans "Inspect" %}</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="muted">{% trans "No offers matched the filters." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="actions">
+  {% if offset > 0 %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&status={{ filters.status|urlencode }}&party={{ filters.party|urlencode }}&offset={{ prev_offset }}&limit={{ limit }}">← {% trans "Previous" %}</a>{% endif %}
+  {% if next_offset %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&status={{ filters.status|urlencode }}&party={{ filters.party|urlencode }}&offset={{ next_offset }}&limit={{ limit }}">{% trans "Next" %} →</a>{% endif %}
+</div>
+{% endblock %}

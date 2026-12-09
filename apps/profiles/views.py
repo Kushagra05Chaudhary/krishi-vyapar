@@ -158,7 +158,18 @@ def transporter_dashboard(request):
     uid = request.app_user["uid"]
     jobs = orders.jobs_for_transporter(uid)
     profile = profiles.transporter_profile(uid)
-    return render(request, "transporter/dashboard.html", {"jobs": jobs, "profile": profile})
+    completeness = profiles.transporter_profile_completeness(profile)
+    history = profiles.verification_history(uid)
+    return render(
+        request,
+        "transporter/dashboard.html",
+        {
+            "jobs": jobs,
+            "profile": profile,
+            "completeness": completeness,
+            "verification_history": history,
+        },
+    )
 
 
 @role_required(roles.TRANSPORTER)

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Profile Detail" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/staff/profiles/">← {% trans "Profile Directory" %}</a>
+  <a class="btn btn-secondary btn-sm" href="/staff/">{% trans "Staff Home" %}</a>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{{ subject.display_name }} ({{ subject.username }})</h1>
+    <div>
+      {% include "_badge.html" with status=subject.verification_status %}
+      {% include "_badge.html" with status=subject.account_status %}
+    </div>
+  </div>
+  <dl class="kv">
+    <dt>{% trans "Role" %}</dt><dd>{{ subject.role|role_label }}</dd>
+    <dt>{% trans "Masked Email" %}</dt><dd>{{ subject.email_masked }}</dd>
+    <dt>{% trans "Listings / Orders" %}</dt><dd>{{ op_counts.listings_count }} listings · {{ op_counts.orders_count }} orders</dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2>{% trans "Profile Data" %}</h2>
+  {% if profile %}
+    <dl class="kv">
+      {% for key, val in profile.items %}<dt>{{ key }}</dt><dd>{{ val|default:"—" }}</dd>{% endfor %}
+    </dl>
+  {% elif groups %}
+    <h3>{% trans "Farmer Groups" %}</h3>
+    {% for g in groups %}<div class="small">{{ g.name }} · {{ g.district }}, {{ g.state }}</div>{% endfor %}
+  {% else %}
+    <p class="muted small">{% trans "Profile not submitted yet." %}</p>
+  {% endif %}
+
+  {% if farms %}
+    <h3 style="margin-top:1rem">{% trans "Farms" %}</h3>
+    {% for f in farms %}<div class="small">{{ f.name }} — {{ f.village }}, {{ f.district }}</div>{% endfor %}
+  {% endif %}
+</div>
+
+{% if can_correct and profile %}
+  <div class="card">
+    <h2>{% trans "Controlled Data Correction (Audited)" %}</h2>
+    <p class="small muted">{% trans "Does not alter role, verification status, or account status. Original values are preserved in the audit log." %}</p>
+    <form method="post" class="grid grid-2">
+      {% csrf_token %}
+      {% if subject.role == "farmer" %}
+        <div class="field"><label>{% trans "Full Name" %}</label><input type="text" name="full_name" value="{{ profile.full_name }}" required></div>
+        <div class="field"><label>{% trans "Village" %}</label><input type="text" name="village" value="{{ profile.village }}" required></div>
+        <div class="field"><label>{% trans "Block" %}</label><input type="text" name="block" value="{{ profile.block }}"></div>
+        <div class="field"><label>{% trans "District" %}</label><input type="text" name="district" value="{{ profile.district }}" required></div>
+        <div class="field"><label>{% trans "State" %}</label><input type="text" name="state" value="{{ profile.state }}" required></div>
+        <div class="field"><label>{% trans "Contact Phone" %}</label><input type="text" name="contact_phone" value="{{ profile.contact_phone }}"></div>
+        <div class="field"><label>{% trans "Crops Grown" %}</label><input type="text" name="crops_grown" value="{{ profile.crops_grown }}"></div>
+      {% elif subject.role == "buyer" %}
+        <div class="field"><label>{% trans "Buyer Type" %}</label><select name="buyer_type">{% for bt in buyer_types %}<option value="{{ bt }}" {% if profile.buyer_type == bt %}selected{% endif %}>{{ bt }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{% trans "Organisation Name" %}</label><input type="text" name="organisation_name" value="{{ profile.organisation_name }}" required></div>
+        <div class="field"><label>{% trans "Business Address" %}</label><input type="text" name="business_address" value="{{ profile.business_address }}" required></div>
+        <div class="field"><label>{% trans "District" %}</label><input type="text" name="district" value="{{ profile.district }}" required></div>
+        <div class="field"><label>{% trans "State" %}</label><input type="text" name="state" value="{{ profile.state }}" required></div>
+        <div class="field"><label>{% trans "Contact Person" %}</label><input type="text" name="contact_person" value="{{ profile.contact_person }}" required></div>
+        <div class="field"><label>{% trans "Contact Phone" %}</label><input type="text" name="contact_phone" value="{{ profile.contact_phone }}"></div>
+      {% elif subject.role == "transporter" %}
+        <div class="field"><label>{% trans "Full Name" %}</label><input type="text" name="full_name" value="{{ profile.full_name }}" required></div>
+        <div class="field"><label>{% trans "Vehicle Type" %}</label><input type="text" name="vehicle_type" value="{{ profile.vehicle_type }}"></div>
+        <div class="field"><label>{% trans "District" %}</label><input type="text" name="district" value="{{ profile.district }}" required></div>
+        <div class="field"><label>{% trans "State" %}</label><input type="text" name="state" value="{{ profile.state }}" required></div>
+        <div class="field"><label>{% trans "Contact Phone" %}</label><input type="text" name="contact_phone" value="{{ profile.contact_phone }}"></div>
+      {% endif %}
+      <div class="field" style="grid-column:1 / -1"><label>{% trans "Correction Reason (min 5 chars)" %}</label><input type="text" name="reason" minlength="5" required></div>
+      <div><button type="submit" class="btn btn-secondary btn-sm">{% trans "Save Audited Correction" %}</button></div>
+    </form>
+  </div>
+{% endif %}
+
+<div class="card">
+  <h2>{% trans "Correction Audit History" %}</h2>
+  {% for c in corrections %}
+    <div class="small" style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+      {{ c.created_at|date:"Y-m-d H:i" }} · {{ c.actor_username|default:"—" }} · <code>{{ c.details }}</code>
+    </div>
+  {% empty %}
+    <p class="muted small">{% trans "No staff corrections recorded." %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

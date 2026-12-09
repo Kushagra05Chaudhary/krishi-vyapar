@@ -1,8 +1,14 @@
+import logging
+
+import psycopg
 from django.conf import settings
 from django.utils import translation
 
 from apps.accounts import roles
 from apps.notifications import services as notifications
+from services import db
+
+log = logging.getLogger(__name__)
 
 
 def platform(request):
@@ -11,7 +17,8 @@ def platform(request):
     if user:
         try:
             unread = notifications.unread_count(user["uid"])
-        except Exception:  # noqa: BLE001
+        except (db.DatabaseUnavailable, psycopg.Error) as exc:
+            log.warning("unread notification count unavailable: %s", type(exc).__name__)
             unread = 0
     return {
         "app_user": user,

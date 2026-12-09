@@ -49,7 +49,7 @@ def clean_db(pg_uri):
     with psycopg.connect(pg_uri, autocommit=True) as conn:
         conn.execute(
             """TRUNCATE TABLE
-                   app.users, app.login_attempts, app.price_sources,
+                   app.users, app.login_attempts, app.revoked_sessions, app.price_sources,
                    app.price_import_logs, app.notification_failures, app.audit_events,
                    devauth.credentials, devauth.sessions
                RESTART IDENTITY CASCADE"""

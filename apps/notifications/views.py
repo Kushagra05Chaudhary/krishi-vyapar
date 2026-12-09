@@ -26,8 +26,11 @@ def inbox_view(request):
 @login_required_app
 def mark_read_view(request):
     nid = request.POST.get("notification_id") or None
-    notifications.mark_read(request.app_user["uid"], nid)
-    messages.info(request, _("Notifications marked as read."))
+    try:
+        notifications.mark_read(request.app_user["uid"], nid)
+        messages.info(request, _("Notifications marked as read."))
+    except DomainError as exc:
+        messages.error(request, exc.message)
     return redirect("/notifications/")
 
 
@@ -45,7 +48,9 @@ def push_subscribe_view(request):
             request.META.get("HTTP_USER_AGENT", ""),
         )
         return JsonResponse({"ok": True})
-    except (ValueError, DomainError) as exc:
+    except DomainError as exc:
+        return JsonResponse({"error": str(exc.message)}, status=exc.status)
+    except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
 
 

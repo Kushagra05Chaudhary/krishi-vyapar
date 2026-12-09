@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.utils.translation import gettext as _
 
@@ -13,8 +13,9 @@ from apps.notifications import services as notify
 from apps.profiles import services as profiles
 from services import db
 from services.errors import Conflict, Forbidden, NotFound, ValidationFailed
-from services.ids import new_id
+from services.ids import new_id, parse_uuid
 from services.money import MoneyError, parse_quantity
+from services.pagination import clamp_pagination
 
 PICKUP_TERMS = ("buyer_picks_up", "farmer_delivers", "negotiable")
 EDITABLE = ("draft", "active", "paused", "partially_reserved")
@@ -99,7 +100,7 @@ def _actor_for(user, farmer_uid):
 
 
 def create(user, data, farmer_uid=None, publish=False):
-    farmer_uid = farmer_uid or user["uid"]
+    farmer_uid = parse_uuid(farmer_uid, "farmer_uid") if farmer_uid is not None else user["uid"]
     farmer_uid, group_id = _actor_for(user, farmer_uid)
     farmer = db.fetch_one("SELECT * FROM app.users WHERE uid = %s AND role = 'farmer'", (farmer_uid,))
     if not farmer or farmer["account_status"] != "active":
@@ -133,6 +134,7 @@ def _snapshot(listing_id, actor_uid):
 
 
 def get(listing_id):
+    listing_id = parse_uuid(listing_id, "listing_id")
     return db.fetch_one("""SELECT l.*, c.name_en AS crop_name_en, c.name_hi AS crop_name_hi, c.name_pa AS crop_name_pa,
                                   u.name_en AS unit_name_en, u.name_hi AS unit_name_hi, u.name_pa AS unit_name_pa,
                                   v.name AS variety_name, g.code AS grade_code
@@ -151,6 +153,7 @@ def get_for_manage(user, listing_id):
 
 
 def update(user, listing_id, data):
+    listing_id = parse_uuid(listing_id, "listing_id")
     with db.transaction():
         current = db.fetch_one("SELECT * FROM app.listings WHERE id = %s FOR UPDATE", (listing_id,))
         if not current:
@@ -181,6 +184,7 @@ def update(user, listing_id, data):
 
 
 def transition(user, listing_id, target, reason=""):
+    listing_id = parse_uuid(listing_id, "listing_id")
     moderator = roles.has_perm(user, "listing.moderate")
     with db.transaction():
         cur = db.fetch_one("SELECT * FROM app.listings WHERE id = %s FOR UPDATE", (listing_id,))
@@ -222,13 +226,14 @@ def expire_stale():
 
 
 def for_farmer(farmer_uid, limit=50, offset=0):
+    lim, off = clamp_pagination(limit, offset, default_limit=50, max_limit=100)
     expire_stale()
     return db.fetch_all("""SELECT l.*, c.name_en AS crop_name_en, c.name_hi AS crop_name_hi, c.name_pa AS crop_name_pa,
                                   u.name_en AS unit_name_en,
                                   (SELECT count(*) FROM app.offers o WHERE o.listing_id = l.id AND o.status IN ('pending','countered')) AS open_offers
                            FROM app.listings l JOIN app.crops c ON c.id = l.crop_id JOIN app.units u ON u.id = l.unit_id
                            WHERE l.farmer_uid = %s ORDER BY l.created_at DESC LIMIT %s OFFSET %s""",
-                        (farmer_uid, min(limit, 100), offset))
+                        (farmer_uid, lim, off))
 
 
 def search(filters: dict, limit=20, offset=0):
@@ -262,18 +267,21 @@ def search(filters: dict, limit=20, offset=0):
         params.append(filters["district"].strip())
     if filters.get("min_quantity"):
         try:
+            min_qty = Decimal(str(filters["min_quantity"]))
+        except (InvalidOperation, ValueError, TypeError):
+            min_qty = None
+        if min_qty is not None:
             sql.append("AND l.available_quantity >= %s")
-            params.append(Decimal(str(filters["min_quantity"])))
-        except Exception:  # noqa: BLE001
-            sql.pop()
+            params.append(min_qty)
     if filters.get("available_by"):
         try:
             params.append(date.fromisoformat(filters["available_by"]))
             sql.append("AND l.available_from <= %s")
         except ValueError:
             pass
+    lim, off = clamp_pagination(limit, offset, default_limit=20, max_limit=50)
     sql.append("ORDER BY l.created_at DESC LIMIT %s OFFSET %s")
-    params += [min(int(limit), 50), int(offset)]
+    params += [lim, off]
     return db.fetch_all(" ".join(sql), params)
 
 
@@ -291,6 +299,7 @@ def public_view(listing_id):
 
 
 def versions(listing_id):
+    listing_id = parse_uuid(listing_id, "listing_id")
     return db.fetch_all("SELECT version, snapshot, created_at FROM app.listing_versions WHERE listing_id = %s ORDER BY version DESC LIMIT 50",
                         (listing_id,))
 
@@ -301,9 +310,10 @@ def report(user, listing_id, reason):
     if len((reason or "").strip()) < 5:
         raise ValidationFailed(_("Please describe the problem."))
     rid = new_id()
-    db.execute("INSERT INTO app.listing_reports (id, listing_id, reporter_uid, reason) VALUES (%s, %s, %s, %s)",
-               (rid, listing_id, user["uid"], reason.strip()[:1000]))
-    audit.record(user["uid"], "listing.report", "listing", listing_id)
+    with db.transaction():
+        db.execute("INSERT INTO app.listing_reports (id, listing_id, reporter_uid, reason) VALUES (%s, %s, %s, %s)",
+                   (rid, listing_id, user["uid"], reason.strip()[:1000]))
+        audit.record(user["uid"], "listing.report", "listing", listing_id)
     return rid
 
 
@@ -316,13 +326,15 @@ def open_reports(limit=50):
 def decide_report(staff, report_id, decision, note):
     if not roles.has_perm(staff, "listing.moderate"):
         raise Forbidden(_("You do not have permission for this action."))
+    report_id = parse_uuid(report_id, "report_id")
     if decision not in ("actioned", "dismissed"):
         raise ValidationFailed(_("Invalid decision."))
-    n = db.execute("UPDATE app.listing_reports SET status = %s, decision = %s, decided_by = %s WHERE id = %s AND status = 'open'",
-                   (decision, (note or "")[:500], staff["uid"], report_id))
-    if not n:
-        raise NotFound(_("Report not found."))
-    audit.record(staff["uid"], f"listing_report.{decision}", "listing_report", report_id, {"note": note})
+    with db.transaction():
+        n = db.execute("UPDATE app.listing_reports SET status = %s, decision = %s, decided_by = %s WHERE id = %s AND status = 'open'",
+                       (decision, (note or "")[:500], staff["uid"], report_id))
+        if not n:
+            raise NotFound(_("Report not found."))
+        audit.record(staff["uid"], f"listing_report.{decision}", "listing_report", report_id, {"note": note})
 
 
 def moderation_queue(limit=50):

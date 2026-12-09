@@ -57,6 +57,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.SecurityHeadersMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -64,8 +65,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "apps.accounts.middleware.SupabaseSessionMiddleware",
     "apps.core.middleware.ServiceUnavailableMiddleware",
+    "apps.accounts.middleware.SupabaseSessionMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -99,9 +100,27 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self'; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "object-src 'none'"
+)
+PERMISSIONS_POLICY = "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()"
+LANGUAGE_COOKIE_SECURE = False
 
 # Application database (Supabase PostgreSQL). Server-only connection string.
 APP_DATABASE_URL = env("DATABASE_URL", "")
+# Disable psycopg3 automatic server-side prepared statements for Supabase PgBouncer transaction pooler compatibility.
+DB_PREPARE_THRESHOLD = None
+DB_CONNECT_TIMEOUT = int(env("DB_CONNECT_TIMEOUT", "10"))
+DB_CONNECTION_OPTIONS = env("DB_CONNECTION_OPTIONS", "-c search_path=app,public")
 
 # Supabase Auth
 SUPABASE_URL = env("SUPABASE_URL", "")
@@ -118,6 +137,7 @@ LOCAL_AUTH_JWT_SECRET = env("LOCAL_AUTH_JWT_SECRET", "")
 WEBPUSH_VAPID_PUBLIC_KEY = env("WEBPUSH_VAPID_PUBLIC_KEY", "")
 WEBPUSH_VAPID_PRIVATE_KEY = env("WEBPUSH_VAPID_PRIVATE_KEY", "")
 WEBPUSH_CONTACT = env("WEBPUSH_CONTACT", "mailto:admin@example.invalid")
+WEBPUSH_ALLOWED_HOST_SUFFIXES = env_list("WEBPUSH_ALLOWED_HOST_SUFFIXES", "")
 
 APP_BASE_URL = env("APP_BASE_URL", "http://127.0.0.1:8000")
 PRIVACY_NOTICE_VERSION = "2026-12-01-draft"
@@ -126,6 +146,9 @@ PRIVACY_NOTICE_VERSION = "2026-12-01-draft"
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_MINUTES = 15
 LOGIN_LOCKOUT_MINUTES = 15
+LOGIN_ATTEMPT_RETENTION_HOURS = 24
+# Trusted client-IP headers overwritten by hosting edge (empty in local dev/tests).
+TRUSTED_CLIENT_IP_HEADERS = ()
 
 # i18n
 LANGUAGE_CODE = "en"

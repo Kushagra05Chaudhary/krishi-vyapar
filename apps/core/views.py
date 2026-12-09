@@ -10,6 +10,7 @@ from apps.accounts import roles
 from apps.accounts import services as accounts
 from apps.accounts.decorators import login_required_app
 from apps.catalog import services as catalog
+from apps.core.middleware import set_language_cookie
 
 SUPPORTED = {code for code, _ in settings.LANGUAGES}
 
@@ -31,13 +32,7 @@ def set_language(request):
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
         next_url = "/"
     response = redirect(next_url)
-    response.set_cookie(
-        settings.LANGUAGE_COOKIE_NAME,
-        lang,
-        max_age=settings.LANGUAGE_COOKIE_AGE,
-        samesite="Lax",
-        httponly=False,
-    )
+    set_language_cookie(response, lang)
     return response
 
 

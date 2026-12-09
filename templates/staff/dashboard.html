@@ -10,11 +10,17 @@
     {% if app_user|has_perm:"listing.moderate" %}<a class="btn btn-secondary btn-sm" href="/staff/listings/">{% trans "Listing Moderation" %}</a>{% endif %}
     {% if app_user|has_perm:"price.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/prices/">{% trans "Market Prices & CSV" %}</a>{% endif %}
     {% if app_user|has_perm:"reference.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/reference/">{% trans "Reference Data" %}</a>{% endif %}
+    {% if app_user|has_perm:"orders.view_all" %}<a class="btn btn-secondary btn-sm" href="/staff/orders/">{% trans "Orders" %}</a>{% endif %}
+    {% if app_user|has_perm:"offers.view_all" %}<a class="btn btn-secondary btn-sm" href="/staff/offers/">{% trans "Offers" %}</a>{% endif %}
+    {% if app_user|has_perm:"transport.view" %}<a class="btn btn-secondary btn-sm" href="/staff/transport/">{% trans "Transport" %}</a>{% endif %}
     {% if app_user|has_perm:"support.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/support/">{% trans "Support Queue" %}</a>{% endif %}
     {% if app_user|has_perm:"dispute.manage" %}<a class="btn btn-secondary btn-sm" href="/staff/disputes/">{% trans "Disputes" %}</a>{% endif %}
     {% if app_user|has_perm:"payment.verify" %}<a class="btn btn-secondary btn-sm" href="/staff/payments/">{% trans "Payment Verification" %}</a>{% endif %}
-    <a class="btn btn-secondary btn-sm" href="/staff/users/">{% trans "Users & Recovery" %}</a>
+    {% if app_user|has_perm:"profiles.view" %}<a class="btn btn-secondary btn-sm" href="/staff/profiles/">{% trans "Profile Directory" %}</a>{% endif %}
+    {% if app_user|has_perm:"consents.view" %}<a class="btn btn-secondary btn-sm" href="/staff/consents/">{% trans "Consents & Data Requests" %}</a>{% endif %}
+    {% if app_user|has_perm:"users.view" %}<a class="btn btn-secondary btn-sm" href="/staff/users/">{% trans "Users & Recovery" %}</a>{% endif %}
     {% if app_user|has_perm:"audit.view" %}<a class="btn btn-secondary btn-sm" href="/staff/audit/">{% trans "Audit & Push Errors" %}</a>{% endif %}
+    {% if app_user|has_perm:"system.health" %}<a class="btn btn-secondary btn-sm" href="/staff/system/">{% trans "System Health" %}</a>{% endif %}
   </div>
 </div>
 

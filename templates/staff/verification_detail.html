@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Verification Inspector" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/staff/verifications/">← {% trans "Verification Queue" %}</a>
+  <a class="btn btn-secondary btn-sm" href="/staff/">{% trans "Staff Home" %}</a>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{{ subject.display_name }} ({{ subject.username }})</h1>
+    <div>
+      {% include "_badge.html" with status=subject.verification_status %}
+      {% include "_badge.html" with status=subject.account_status %}
+    </div>
+  </div>
+  <dl class="kv">
+    <dt>{% trans "User ID" %}</dt><dd>{{ subject.uid }}</dd>
+    <dt>{% trans "Role" %}</dt><dd>{{ subject.role|role_label }}</dd>
+    <dt>{% trans "Masked Email" %}</dt><dd>{{ subject.email_masked }}</dd>
+    <dt>{% trans "Language" %}</dt><dd>{{ subject.preferred_language|upper }}</dd>
+    <dt>{% trans "Registered" %}</dt><dd>{{ subject.created_at|date:"Y-m-d H:i" }}</dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2>{% trans "Submitted Profile & Supporting Records" %}</h2>
+  {% if profile %}
+    <dl class="kv">
+      {% for key, val in profile.items %}
+        <dt>{{ key }}</dt><dd>{{ val|default:"—" }}</dd>
+      {% endfor %}
+    </dl>
+  {% elif groups %}
+    <h3>{% trans "Farmer Groups" %}</h3>
+    {% for g in groups %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        <strong>{{ g.name }}</strong> · {{ g.district }}, {{ g.state }}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted small">{% trans "No role profile submitted yet." %}</p>
+  {% endif %}
+
+  {% if farms %}
+    <h3 style="margin-top:1rem">{% trans "Registered Farms" %}</h3>
+    {% for f in farms %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        <strong>{{ f.name }}</strong> — {{ f.village }}, {{ f.district }}
+        {% if f.approx_area_acres %} · {{ f.approx_area_acres }} {% trans "acres" %}{% endif %}
+        {% if f.crops %} · {{ f.crops }}{% endif %}
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  {% if authorisations %}
+    <h3 style="margin-top:1rem">{% trans "Group Authorisations" %}</h3>
+    {% for a in authorisations %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        {{ a.group_name }} · {{ a.scope }} {% include "_badge.html" with status=a.status %}
+      </div>
+    {% endfor %}
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>{% trans "Record Verification Decision" %}</h2>
+  <form method="post" class="actions" style="align-items:flex-end">
+    {% csrf_token %}
+    <div style="flex:1;min-width:220px">
+      <label class="small">{% trans "Decision Reason / Notes" %}</label>
+      <input type="text" name="reason" placeholder="{% trans 'Required for reject / more_info / suspend' %}">
+    </div>
+    <button type="submit" name="status" value="approved" class="btn btn-primary btn-sm">{% trans "Approve" %}</button>
+    <button type="submit" name="status" value="more_info" class="btn btn-secondary btn-sm">{% trans "Request More Info" %}</button>
+    <button type="submit" name="status" value="rejected" class="btn btn-danger btn-sm">{% trans "Reject" %}</button>
+    <button type="submit" name="status" value="suspended" class="btn btn-danger btn-sm">{% trans "Suspend" %}</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>{% trans "Verification Case History" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>{% trans "When" %}</th><th>{% trans "Status" %}</th><th>{% trans "Reviewer" %}</th><th>{% trans "Reason" %}</th></tr></thead>
+      <tbody>
+        {% for h in history %}
+          <tr>
+            <td>{{ h.created_at|date:"Y-m-d H:i" }}</td>
+            <td>{% include "_badge.html" with status=h.status %}</td>
+            <td>{{ h.reviewer_name|default:h.reviewer_username|default:"System" }}</td>
+            <td>{{ h.reason|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="muted">{% trans "No verification decisions recorded yet." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>{% trans "Related Audit Trail" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>{% trans "When" %}</th><th>{% trans "Actor" %}</th><th>{% trans "Action" %}</th><th>{% trans "Entity" %}</th><th>{% trans "Details" %}</th></tr></thead>
+      <tbody>
+        {% for ev in audit_events %}
+          <tr>
+            <td>{{ ev.created_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ ev.actor_username|default:"—" }}</td>
+            <td>{{ ev.action }}</td>
+            <td>{{ ev.entity_type }}</td>
+            <td><code class="small">{{ ev.details }}</code></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">{% trans "No audit events recorded." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

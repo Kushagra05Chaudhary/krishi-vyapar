@@ -32,25 +32,29 @@
 <div class="grid grid-2">
   <div class="card">
     <h2>{% trans "Update Fulfilment Status" %}</h2>
-    {% if allowed_next %}
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="transition">
-        <div class="field">
-          <label>{% trans "Next Status" %}</label>
-          <select name="target">
-            {% for s in allowed_next %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
-          </select>
-        </div>
-        <div class="field"><label>{% trans "Schedule Pickup (optional)" %}</label><input type="datetime-local" name="scheduled_for"></div>
-        <div class="field"><label>{% trans "Note (optional)" %}</label><input type="text" name="note"></div>
-        <button type="submit" class="btn btn-primary">{% trans "Update Status" %}</button>
-      </form>
+    {% if can_mutate %}
+      {% if allowed_next %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="transition">
+          <div class="field">
+            <label>{% trans "Next Status" %}</label>
+            <select name="target">
+              {% for s in allowed_next %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>{% trans "Schedule Pickup (optional)" %}</label><input type="datetime-local" name="scheduled_for"></div>
+          <div class="field"><label>{% trans "Note (optional)" %}</label><input type="text" name="note"></div>
+          <button type="submit" class="btn btn-primary">{% trans "Update Status" %}</button>
+        </form>
+      {% else %}
+        <p class="muted small">{% trans "No direct status transitions available in this state." %}</p>
+      {% endif %}
     {% else %}
-      <p class="muted small">{% trans "No direct status transitions available in this state." %}</p>
+      <p class="muted small">{% trans "Read-only view: only order parties or administrators may update order status." %}</p>
     {% endif %}
 
-    {% if order.status not in "cancelled,disputed" %}
+    {% if is_party and order.status not in "cancelled,disputed" %}
       <div class="actions">
         <a class="btn btn-danger btn-sm" href="/orders/{{ order.id }}/dispute/">⚠ {% trans "Raise a Dispute" %}</a>
       </div>
@@ -60,29 +64,35 @@
   <div class="card">
     <h2>{% trans "Record Actual Weighment" %}</h2>
     <p class="small muted">{% trans "No photo upload required. Both parties can acknowledge the recorded weight." %}</p>
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="weighment">
-      <div class="field"><label>{% trans "Measured Quantity" %}</label><input type="number" step="0.001" name="measured_quantity" required></div>
-      <div class="field">
-        <label>{% trans "Unit" %}</label>
-        <select name="unit_id">{% for u in units %}<option value="{{ u.id }}" {% if u.id == order.terms_snapshot.rate_unit_id %}selected{% endif %}>{{ u|unit_name }}</option>{% endfor %}</select>
-      </div>
-      <div class="field"><label>{% trans "Quality / Moisture Observations" %}</label><input type="text" name="quality_observation"></div>
-      <div class="field"><label>{% trans "Agreed Deductions (INR)" %}</label><input type="number" step="0.01" name="agreed_deductions_rupees" value="0"></div>
-      <button type="submit" class="btn btn-secondary">{% trans "Record Weighment" %}</button>
-    </form>
+    {% if can_mutate %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="weighment">
+        <div class="field"><label>{% trans "Measured Quantity" %}</label><input type="number" step="0.001" name="measured_quantity" required></div>
+        <div class="field">
+          <label>{% trans "Unit" %}</label>
+          <select name="unit_id">{% for u in units %}<option value="{{ u.id }}" {% if u.id == order.terms_snapshot.rate_unit_id %}selected{% endif %}>{{ u|unit_name }}</option>{% endfor %}</select>
+        </div>
+        <div class="field"><label>{% trans "Quality / Moisture Observations" %}</label><input type="text" name="quality_observation"></div>
+        <div class="field"><label>{% trans "Agreed Deductions (INR)" %}</label><input type="number" step="0.01" name="agreed_deductions_rupees" value="0"></div>
+        <button type="submit" class="btn btn-secondary">{% trans "Record Weighment" %}</button>
+      </form>
+    {% else %}
+      <p class="muted small">{% trans "Read-only view: only order parties or administrators may record weighments." %}</p>
+    {% endif %}
 
     {% for w in order.weighments %}
       <div style="border-top:1px solid var(--border);margin-top:0.75rem;padding-top:0.5rem">
         <strong>{{ w.measured_quantity }} {{ w.unit_id }}</strong> · {{ w.quality_observation|default:"—" }}<br>
         <span class="small muted">Farmer ack: {{ w.farmer_ack_at|yesno:"✓,Pending" }} · Buyer ack: {{ w.buyer_ack_at|yesno:"✓,Pending" }}</span>
-        <form method="post" style="display:inline;margin-left:0.5rem">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="ack_weighment">
-          <input type="hidden" name="weighment_id" value="{{ w.id }}">
-          <button type="submit" class="btn btn-sm btn-secondary">{% trans "Acknowledge" %}</button>
-        </form>
+        {% if is_party %}
+          <form method="post" style="display:inline;margin-left:0.5rem">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="ack_weighment">
+            <input type="hidden" name="weighment_id" value="{{ w.id }}">
+            <button type="submit" class="btn btn-sm btn-secondary">{% trans "Acknowledge" %}</button>
+          </form>
+        {% endif %}
       </div>
     {% endfor %}
   </div>
@@ -91,15 +101,19 @@
 <div class="grid grid-2">
   <div class="card">
     <h2>{% trans "Transport Assignment" %}</h2>
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="transport">
-      <div class="field"><label>{% trans "Pickup Location" %}</label><input type="text" name="pickup_location" value="{{ order.terms_snapshot.pickup_village }}, {{ order.terms_snapshot.pickup_district }}" required></div>
-      <div class="field"><label>{% trans "Destination" %}</label><input type="text" name="destination" value="{{ order.terms_snapshot.destination }}" required></div>
-      <div class="field"><label>{% trans "Transporter Username (optional)" %}</label><input type="text" name="transporter_username"></div>
-      <div class="field"><label>{% trans "Vehicle Details" %}</label><input type="text" name="vehicle_details"></div>
-      <button type="submit" class="btn btn-secondary">{% trans "Assign / Log Transport" %}</button>
-    </form>
+    {% if can_assign_transport %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="transport">
+        <div class="field"><label>{% trans "Pickup Location" %}</label><input type="text" name="pickup_location" value="{{ order.terms_snapshot.pickup_village }}, {{ order.terms_snapshot.pickup_district }}" required></div>
+        <div class="field"><label>{% trans "Destination" %}</label><input type="text" name="destination" value="{{ order.terms_snapshot.destination }}" required></div>
+        <div class="field"><label>{% trans "Transporter Username (optional)" %}</label><input type="text" name="transporter_username"></div>
+        <div class="field"><label>{% trans "Vehicle Details" %}</label><input type="text" name="vehicle_details"></div>
+        <button type="submit" class="btn btn-secondary">{% trans "Assign / Log Transport" %}</button>
+      </form>
+    {% else %}
+      <p class="muted small">{% trans "Read-only view: transport assignments are managed by order parties or authorized support staff." %}</p>
+    {% endif %}
     {% for t in order.transport_jobs %}
       <div class="small" style="border-top:1px solid var(--border);margin-top:0.5rem;padding-top:0.4rem">
         {{ t.pickup_location }} → {{ t.destination }} ({% include "_badge.html" with status=t.status %}) {{ t.transporter_name|default:"" }}
@@ -110,15 +124,19 @@
   <div class="card">
     <h2>{% trans "External Payment Declarations" %}</h2>
     <p class="small muted">{% trans "No payment gateway is connected. Payments are settled externally and marked Self-Reported until finance staff verify them. Never enter card numbers, UPI PINs, or banking passwords." %}</p>
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="payment">
-      <div class="field"><label>{% trans "Amount Paid (INR)" %}</label><input type="number" step="0.01" name="amount_rupees" required></div>
-      <div class="field"><label>{% trans "Paid On" %}</label><input type="date" name="paid_on" required></div>
-      <div class="field"><label>{% trans "Method" %}</label><select name="method">{% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div>
-      <div class="field"><label>{% trans "Non-sensitive Reference Note (optional)" %}</label><input type="text" name="reference_note" maxlength="200"></div>
-      <button type="submit" class="btn btn-secondary">{% trans "Record Payment Declaration" %}</button>
-    </form>
+    {% if is_party %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="payment">
+        <div class="field"><label>{% trans "Amount Paid (INR)" %}</label><input type="number" step="0.01" name="amount_rupees" required></div>
+        <div class="field"><label>{% trans "Paid On" %}</label><input type="date" name="paid_on" required></div>
+        <div class="field"><label>{% trans "Method" %}</label><select name="method">{% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{% trans "Non-sensitive Reference Note (optional)" %}</label><input type="text" name="reference_note" maxlength="200"></div>
+        <button type="submit" class="btn btn-secondary">{% trans "Record Payment Declaration" %}</button>
+      </form>
+    {% else %}
+      <p class="muted small">{% trans "Read-only view: only parties to this order may declare external payments." %}</p>
+    {% endif %}
     {% for p in order.payments %}
       <div class="small" style="border-top:1px solid var(--border);margin-top:0.5rem;padding-top:0.4rem">
         <strong>{{ p.amount_paise|paise }}</strong> ({{ p.method }} · {{ p.paid_on }}) {% include "_badge.html" with status=p.status %}

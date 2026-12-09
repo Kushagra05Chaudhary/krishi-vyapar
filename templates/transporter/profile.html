@@ -1,17 +1,40 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ftm %}
 {% block title %}{% trans "Transporter Profile" %}{% endblock %}
 {% block content %}
 <div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/transporter/dashboard/">← {% trans "Dashboard" %}</a></div>
 <div class="card" style="max-width:560px">
-  <h1>{% trans "Transporter Profile" %}</h1>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{% trans "Transporter Profile" %}</h1>
+    {% include "_badge.html" with status=app_user.verification_status %}
+  </div>
+  <p class="small muted">{% trans "Platform verification is a manual staff check and is not a government endorsement." %}</p>
   <form method="post">
     {% csrf_token %}
-    <div class="field"><label>{% trans "Full Name" %}</label><input type="text" name="full_name" value="{{ profile.full_name|default:app_user.display_name }}" required></div>
-    <div class="field"><label>{% trans "Vehicle Type" %}</label><input type="text" name="vehicle_type" value="{{ profile.vehicle_type|default:'' }}"></div>
-    <div class="field"><label>{% trans "District" %}</label><input type="text" name="district" value="{{ profile.district|default:'' }}" required></div>
-    <div class="field"><label>{% trans "State" %}</label><input type="text" name="state" value="{{ profile.state|default:'' }}" required></div>
-    <div class="field"><label>{% trans "Contact Phone" %}</label><input type="text" name="contact_phone" value="{{ profile.contact_phone|default:'' }}"></div>
+    <div class="field">
+      <label>{% trans "Full Name" %}</label>
+      <input type="text" name="full_name" value="{{ profile.full_name|default:app_user.display_name }}" required>
+      {% if errors.full_name %}<div class="field-error">{{ errors.full_name|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label>{% trans "Vehicle Type" %}</label>
+      <input type="text" name="vehicle_type" value="{{ profile.vehicle_type|default:'' }}" placeholder="{% trans 'e.g. Pickup, Mini Truck, Tractor Trolley' %}">
+    </div>
+    <div class="field">
+      <label>{% trans "District" %}</label>
+      <input type="text" name="district" value="{{ profile.district|default:'' }}" required>
+      {% if errors.district %}<div class="field-error">{{ errors.district|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label>{% trans "State" %}</label>
+      <input type="text" name="state" value="{{ profile.state|default:'' }}" required>
+      {% if errors.state %}<div class="field-error">{{ errors.state|join:", " }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <label>{% trans "Contact Phone" %}</label>
+      <input type="text" name="contact_phone" value="{{ profile.contact_phone|default:'' }}">
+      {% if errors.contact_phone %}<div class="field-error">{{ errors.contact_phone|join:", " }}</div>{% endif %}
+    </div>
     <button type="submit" class="btn btn-primary">{% trans "Save Profile" %}</button>
   </form>
 </div>

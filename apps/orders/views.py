@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -8,7 +8,7 @@ from apps.accounts import roles
 from apps.accounts.decorators import login_required_app, role_required
 from apps.catalog import services as catalog
 from apps.orders import services as orders
-from services.errors import DomainError
+from services.errors import DomainError, Forbidden
 
 
 @login_required_app
@@ -49,6 +49,8 @@ def order_detail(request, order_id):
                 orders.declare_payment(request.app_user, order_id, request.POST)
                 messages.success(request, _("Payment declaration recorded as self-reported."))
             return redirect(f"/orders/{order_id}/")
+        except Forbidden:
+            return HttpResponseForbidden(render(request, "errors/403.html").content)
         except DomainError as exc:
             messages.error(request, exc.message)
 
@@ -61,6 +63,9 @@ def order_detail(request, order_id):
             "allowed_next": allowed_next,
             "units": catalog.units(),
             "payment_methods": orders.PAYMENT_METHODS,
+            "can_mutate": orders.can_mutate_order(request.app_user, order),
+            "is_party": orders._party_side(request.app_user, order) is not None,
+            "can_assign_transport": orders._is_party(request.app_user, order) or roles.has_perm(request.app_user, "transport.assign"),
         },
     )
 

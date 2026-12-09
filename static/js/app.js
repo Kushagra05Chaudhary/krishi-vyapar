@@ -2,6 +2,14 @@
 (function () {
   "use strict";
 
+  // 0. Declarative confirmation prompts (CSP-compatible without inline onclick)
+  document.addEventListener("click", (e) => {
+    const target = e.target && e.target.closest ? e.target.closest("[data-confirm]") : null;
+    if (target && !window.confirm(target.dataset.confirm)) {
+      e.preventDefault();
+    }
+  });
+
   // 1. Preserve draft inputs across mid-form language switches using sessionStorage
   const DRAFT_KEY = "ftm_draft:" + window.location.pathname;
   const draftForms = document.querySelectorAll("form[data-persist-draft]");
@@ -101,5 +109,100 @@
         }
       });
     }
+  }
+
+  // 5. Password recovery completion (reads Supabase hash fragment once, clears URL immediately)
+  const resetForm = document.getElementById("ftm-reset-password-form");
+  if (resetForm) {
+    const statusBox = document.getElementById("ftm-reset-status");
+    const submitBtn = document.getElementById("ftm-reset-submit");
+    const newPwInput = document.getElementById("id_reset_new_password");
+    const confirmPwInput = document.getElementById("id_reset_confirm_password");
+
+    const showStatus = (msg) => {
+      if (!statusBox) return;
+      statusBox.textContent = msg;
+      statusBox.hidden = false;
+    };
+
+    const hideStatus = () => {
+      if (!statusBox) return;
+      statusBox.textContent = "";
+      statusBox.hidden = true;
+    };
+
+    const rawHash = window.location.hash ? window.location.hash.slice(1) : "";
+    const hashParams = new URLSearchParams(rawHash);
+    let recoveryToken = (hashParams.get("access_token") || "").trim();
+    const tokenType = (hashParams.get("type") || "").trim().toLowerCase();
+    const hashError = hashParams.get("error") || hashParams.get("error_description");
+
+    if (window.location.hash) {
+      try {
+        window.history.replaceState(null, "", window.location.pathname);
+      } catch (_) {}
+    }
+
+    if (hashError || !recoveryToken || (tokenType && tokenType !== "recovery")) {
+      recoveryToken = "";
+      if (submitBtn) submitBtn.disabled = true;
+      showStatus((statusBox && statusBox.dataset.missingMsg) || "This recovery link is missing or has expired.");
+    }
+
+    resetForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideStatus();
+      if (!recoveryToken) {
+        if (submitBtn) submitBtn.disabled = true;
+        showStatus((statusBox && statusBox.dataset.missingMsg) || "This recovery link is missing or has expired.");
+        return;
+      }
+
+      const newPassword = newPwInput ? newPwInput.value : "";
+      const confirmPassword = confirmPwInput ? confirmPwInput.value : "";
+      if (newPassword.length < 10 || /^\d+$/.test(newPassword)) {
+        showStatus((statusBox && statusBox.dataset.weakMsg) || "Password must have at least 10 characters and cannot be only numbers.");
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        showStatus((statusBox && statusBox.dataset.mismatchMsg) || "Passwords do not match.");
+        return;
+      }
+
+      const tokenToSend = recoveryToken;
+      recoveryToken = "";
+      if (submitBtn) submitBtn.disabled = true;
+      const csrfInput = resetForm.elements.namedItem("csrfmiddlewaretoken");
+      const csrf = (csrfInput && csrfInput.value) || (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "";
+
+      try {
+        const resp = await fetch("/auth/reset-password/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrf,
+            "Accept": "application/json",
+          },
+          body: JSON.stringify({
+            recovery_token: tokenToSend,
+            new_password: newPassword,
+            confirm_password: confirmPassword,
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.ok) {
+          window.location.assign(data.redirect || "/auth/login/");
+          return;
+        }
+        showStatus(data.error || (statusBox && statusBox.dataset.networkMsg) || "Could not complete password reset.");
+      } catch (_) {
+        showStatus((statusBox && statusBox.dataset.networkMsg) || "Could not complete password reset.");
+      } finally {
+        recoveryToken = "";
+        if (newPwInput) newPwInput.value = "";
+        if (confirmPwInput) confirmPwInput.value = "";
+      }
+    });
   }
 })();

@@ -14,8 +14,9 @@ from apps.profiles import services as profiles
 from services import db
 from services.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from services.ids import idempotency_key as norm_idem
-from services.ids import new_id
+from services.ids import new_id, parse_uuid
 from services.money import CURRENCY, MoneyError, offer_economics, parse_quantity, parse_rupees
+from services.pagination import clamp_pagination
 
 PAYMENT_METHODS = ("cash", "bank_transfer", "upi", "cheque")
 DELIVERY_OPTIONS = ("buyer_picks_up", "farmer_delivers")
@@ -138,6 +139,7 @@ def create_offer(buyer, listing_id, data, idem_key=None):
         raise Forbidden(_("Your buyer account must be verified by staff before submitting offers."))
     if not profiles.buyer_profile(buyer["uid"]):
         raise Forbidden(_("Complete your buyer profile before submitting offers."))
+    listing_id = parse_uuid(listing_id, "listing_id")
 
     ikey = norm_idem(idem_key)
     existing = db.fetch_one("SELECT id, buyer_uid FROM app.offers WHERE idempotency_key = %s", (ikey,))
@@ -187,6 +189,7 @@ def _offer_side(user, offer) -> tuple[str, str | None]:
 
 
 def counter_offer(user, offer_id, data):
+    offer_id = parse_uuid(offer_id, "offer_id")
     expire_stale_offers()
     with db.transaction():
         offer = db.fetch_one("SELECT * FROM app.offers WHERE id = %s FOR UPDATE", (offer_id,))
@@ -235,6 +238,7 @@ def counter_offer(user, offer_id, data):
 
 
 def reject_offer(user, offer_id, reason=""):
+    offer_id = parse_uuid(offer_id, "offer_id")
     expire_stale_offers()
     with db.transaction():
         offer = db.fetch_one("SELECT * FROM app.offers WHERE id = %s FOR UPDATE", (offer_id,))
@@ -261,6 +265,7 @@ def reject_offer(user, offer_id, reason=""):
 
 
 def withdraw_offer(buyer, offer_id):
+    offer_id = parse_uuid(offer_id, "offer_id")
     expire_stale_offers()
     with db.transaction():
         offer = db.fetch_one("SELECT * FROM app.offers WHERE id = %s FOR UPDATE", (offer_id,))
@@ -290,6 +295,7 @@ def _can_read(user, offer) -> bool:
 
 
 def get_offer(user, offer_id):
+    offer_id = parse_uuid(offer_id, "offer_id")
     expire_stale_offers()
     offer = db.fetch_one(
         """SELECT o.*, l.crop_id, l.unit_id, l.district, l.village, l.available_quantity, l.status AS listing_status,
@@ -331,6 +337,7 @@ def _attach_latest(rows):
 
 
 def list_for_farmer(farmer_uid, limit=40, offset=0):
+    lim, off = clamp_pagination(limit, offset, default_limit=40, max_limit=100)
     expire_stale_offers()
     rows = db.fetch_all(
         """SELECT o.*, l.crop_id, l.district, l.available_quantity,
@@ -342,12 +349,13 @@ def list_for_farmer(farmer_uid, limit=40, offset=0):
            JOIN app.users bu ON bu.uid = o.buyer_uid
            LEFT JOIN app.buyer_profiles bp ON bp.uid = o.buyer_uid
            WHERE o.farmer_uid = %s ORDER BY o.updated_at DESC LIMIT %s OFFSET %s""",
-        (farmer_uid, min(limit, 100), offset),
+        (farmer_uid, lim, off),
     )
     return _attach_latest(rows)
 
 
 def list_for_buyer(buyer_uid, limit=40, offset=0):
+    lim, off = clamp_pagination(limit, offset, default_limit=40, max_limit=100)
     expire_stale_offers()
     rows = db.fetch_all(
         """SELECT o.*, l.crop_id, l.district, l.available_quantity, l.status AS listing_status,
@@ -356,13 +364,87 @@ def list_for_buyer(buyer_uid, limit=40, offset=0):
            JOIN app.listings l ON l.id = o.listing_id
            JOIN app.crops c ON c.id = l.crop_id
            WHERE o.buyer_uid = %s ORDER BY o.updated_at DESC LIMIT %s OFFSET %s""",
-        (buyer_uid, min(limit, 100), offset),
+        (buyer_uid, lim, off),
     )
     return _attach_latest(rows)
 
 
+def list_for_fpo(operator_uid, limit=40, offset=0):
+    """List offers belonging strictly to farmers with active `respond_offers` scope for this operator."""
+    lim, off = clamp_pagination(limit, offset, default_limit=40, max_limit=100)
+    expire_stale_offers()
+    rows = db.fetch_all(
+        """SELECT o.*, l.crop_id, l.district, l.available_quantity,
+                  c.name_en AS crop_name_en, c.name_hi AS crop_name_hi, c.name_pa AS crop_name_pa,
+                  fu.display_name AS farmer_name, fu.username AS farmer_username,
+                  bp.organisation_name AS buyer_org, bu.verification_status AS buyer_verification
+           FROM app.offers o
+           JOIN app.listings l ON l.id = o.listing_id
+           JOIN app.crops c ON c.id = l.crop_id
+           JOIN app.users fu ON fu.uid = o.farmer_uid
+           JOIN app.users bu ON bu.uid = o.buyer_uid
+           LEFT JOIN app.buyer_profiles bp ON bp.uid = o.buyer_uid
+           WHERE EXISTS (
+               SELECT 1
+               FROM app.group_authorisations a
+               JOIN app.farmer_groups g ON g.id = a.group_id
+               WHERE a.farmer_uid = o.farmer_uid
+                 AND g.operator_uid = %s
+                 AND a.scope = 'respond_offers'
+                 AND a.status = 'active'
+           )
+           ORDER BY o.updated_at DESC LIMIT %s OFFSET %s""",
+        (operator_uid, lim, off),
+    )
+    return _attach_latest(rows)
+
+
+def staff_list_offers(staff, *, q="", status="", party="", limit=30, offset=0):
+    """Read-only staff offers console listing bounded by pagination."""
+    if not roles.has_perm(staff, "offers.view_all"):
+        raise Forbidden(_("You do not have permission to view offers."))
+    lim, off = clamp_pagination(limit, offset, default_limit=30, max_limit=100)
+    expire_stale_offers()
+    sql = [
+        """SELECT o.*, l.crop_id, l.district, l.status AS listing_status,
+                  c.name_en AS crop_name_en, c.name_hi AS crop_name_hi, c.name_pa AS crop_name_pa,
+                  fu.username AS farmer_username, fu.display_name AS farmer_name,
+                  bu.username AS buyer_username, bu.display_name AS buyer_name,
+                  bp.organisation_name AS buyer_org
+           FROM app.offers o
+           JOIN app.listings l ON l.id = o.listing_id
+           JOIN app.crops c ON c.id = l.crop_id
+           JOIN app.users fu ON fu.uid = o.farmer_uid
+           JOIN app.users bu ON bu.uid = o.buyer_uid
+           LEFT JOIN app.buyer_profiles bp ON bp.uid = o.buyer_uid
+           WHERE true"""
+    ]
+    params = []
+    q_clean = (q or "").strip()
+    if q_clean:
+        like = f"%{q_clean}%"
+        sql.append("AND (o.id::text ILIKE %s OR c.name_en ILIKE %s OR l.district ILIKE %s)")
+        params.extend([like, like, like])
+    st = (status or "").strip()
+    if st in ("pending", "countered", "accepted", "rejected", "withdrawn", "expired"):
+        sql.append("AND o.status = %s")
+        params.append(st)
+    party_clean = (party or "").strip()
+    if party_clean:
+        p_like = f"%{party_clean}%"
+        sql.append(
+            "AND (fu.username ILIKE %s OR fu.display_name ILIKE %s OR bu.username ILIKE %s OR bu.display_name ILIKE %s)"
+        )
+        params.extend([p_like, p_like, p_like, p_like])
+    sql.append("ORDER BY o.updated_at DESC LIMIT %s OFFSET %s")
+    params.extend([lim, off])
+    return _attach_latest(db.fetch_all(" ".join(sql), params))
+
+
 def list_for_listing(user, listing_id, limit=50):
     """Only listing owner/FPO or authorised staff may list all offers on a listing (FR-051)."""
+    listing_id = parse_uuid(listing_id, "listing_id")
+    lim, _offset = clamp_pagination(limit, 0, default_limit=50, max_limit=100)
     expire_stale_offers()
     listing = db.fetch_one("SELECT farmer_uid FROM app.listings WHERE id = %s", (listing_id,))
     if not listing:
@@ -381,6 +463,6 @@ def list_for_listing(user, listing_id, limit=50):
            JOIN app.users bu ON bu.uid = o.buyer_uid
            LEFT JOIN app.buyer_profiles bp ON bp.uid = o.buyer_uid
            WHERE o.listing_id = %s ORDER BY o.updated_at DESC LIMIT %s""",
-        (listing_id, limit),
+        (listing_id, lim),
     )
     return _attach_latest(rows)

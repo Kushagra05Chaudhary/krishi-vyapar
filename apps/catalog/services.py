@@ -83,12 +83,13 @@ def upsert_crop(staff, *, id, name_en, name_hi="", name_pa="", synonyms="", acti
     _require(staff)
     if not ID_RE.match(id or "") or not (name_en or "").strip():
         raise ValidationFailed(_("Crop id (lowercase) and English name are required."))
-    db.execute("""INSERT INTO app.crops (id, name_en, name_hi, name_pa, synonyms, active)
-                  VALUES (%s, %s, %s, %s, %s, %s)
-                  ON CONFLICT (id) DO UPDATE SET name_en = EXCLUDED.name_en, name_hi = EXCLUDED.name_hi,
-                    name_pa = EXCLUDED.name_pa, synonyms = EXCLUDED.synonyms, active = EXCLUDED.active""",
-               (id, name_en.strip(), name_hi.strip(), name_pa.strip(), synonyms.strip(), bool(active)))
-    audit.record(staff["uid"], "reference.crop_upsert", "crop", id, {"name_en": name_en})
+    with db.transaction():
+        db.execute("""INSERT INTO app.crops (id, name_en, name_hi, name_pa, synonyms, active)
+                      VALUES (%s, %s, %s, %s, %s, %s)
+                      ON CONFLICT (id) DO UPDATE SET name_en = EXCLUDED.name_en, name_hi = EXCLUDED.name_hi,
+                        name_pa = EXCLUDED.name_pa, synonyms = EXCLUDED.synonyms, active = EXCLUDED.active""",
+                   (id, name_en.strip(), name_hi.strip(), name_pa.strip(), synonyms.strip(), bool(active)))
+        audit.record(staff["uid"], "reference.crop_upsert", "crop", id, {"name_en": name_en})
 
 
 def upsert_unit(staff, *, id, name_en, kg_factor, name_hi="", name_pa=""):
@@ -100,38 +101,42 @@ def upsert_unit(staff, *, id, name_en, kg_factor, name_hi="", name_pa=""):
         factor = Decimal(0)
     if not ID_RE.match(id or "") or not name_en or factor <= 0:
         raise ValidationFailed(_("Unit id, name and a positive kg factor are required."))
-    db.execute("""INSERT INTO app.units (id, name_en, name_hi, name_pa, kg_factor) VALUES (%s, %s, %s, %s, %s)
-                  ON CONFLICT (id) DO UPDATE SET name_en = EXCLUDED.name_en, name_hi = EXCLUDED.name_hi,
-                    name_pa = EXCLUDED.name_pa, kg_factor = EXCLUDED.kg_factor""",
-               (id, name_en, name_hi, name_pa, factor))
-    audit.record(staff["uid"], "reference.unit_upsert", "unit", id)
+    with db.transaction():
+        db.execute("""INSERT INTO app.units (id, name_en, name_hi, name_pa, kg_factor) VALUES (%s, %s, %s, %s, %s)
+                      ON CONFLICT (id) DO UPDATE SET name_en = EXCLUDED.name_en, name_hi = EXCLUDED.name_hi,
+                        name_pa = EXCLUDED.name_pa, kg_factor = EXCLUDED.kg_factor""",
+                   (id, name_en, name_hi, name_pa, factor))
+        audit.record(staff["uid"], "reference.unit_upsert", "unit", id)
 
 
 def upsert_market(staff, *, id, name, district, state):
     _require(staff)
     if not ID_RE.match(id or "") or not name or not district or not state:
         raise ValidationFailed(_("Market id, name, district and state are required."))
-    db.execute("""INSERT INTO app.markets (id, name, district, state) VALUES (%s, %s, %s, %s)
-                  ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, district = EXCLUDED.district,
-                    state = EXCLUDED.state""", (id, name, district, state))
-    audit.record(staff["uid"], "reference.market_upsert", "market", id)
+    with db.transaction():
+        db.execute("""INSERT INTO app.markets (id, name, district, state) VALUES (%s, %s, %s, %s)
+                      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, district = EXCLUDED.district,
+                        state = EXCLUDED.state""", (id, name, district, state))
+        audit.record(staff["uid"], "reference.market_upsert", "market", id)
 
 
 def upsert_variety(staff, *, id, crop_id, name):
     _require(staff)
     if not ID_RE.match(id or "") or not crop(crop_id) or not name:
         raise ValidationFailed(_("Variety id, valid crop and name are required."))
-    db.execute("""INSERT INTO app.varieties (id, crop_id, name) VALUES (%s, %s, %s)
-                  ON CONFLICT (id) DO UPDATE SET crop_id = EXCLUDED.crop_id, name = EXCLUDED.name""",
-               (id, crop_id, name))
-    audit.record(staff["uid"], "reference.variety_upsert", "variety", id)
+    with db.transaction():
+        db.execute("""INSERT INTO app.varieties (id, crop_id, name) VALUES (%s, %s, %s)
+                      ON CONFLICT (id) DO UPDATE SET crop_id = EXCLUDED.crop_id, name = EXCLUDED.name""",
+                   (id, crop_id, name))
+        audit.record(staff["uid"], "reference.variety_upsert", "variety", id)
 
 
 def upsert_grade(staff, *, id, code, description="", crop_id=None):
     _require(staff)
     if not ID_RE.match(id or "") or not code or (crop_id and not crop(crop_id)):
         raise ValidationFailed(_("Grade id and code are required."))
-    db.execute("""INSERT INTO app.quality_grades (id, crop_id, code, description) VALUES (%s, %s, %s, %s)
-                  ON CONFLICT (id) DO UPDATE SET crop_id = EXCLUDED.crop_id, code = EXCLUDED.code,
-                    description = EXCLUDED.description""", (id, crop_id or None, code, description))
-    audit.record(staff["uid"], "reference.grade_upsert", "grade", id)
+    with db.transaction():
+        db.execute("""INSERT INTO app.quality_grades (id, crop_id, code, description) VALUES (%s, %s, %s, %s)
+                      ON CONFLICT (id) DO UPDATE SET crop_id = EXCLUDED.crop_id, code = EXCLUDED.code,
+                        description = EXCLUDED.description""", (id, crop_id or None, code, description))
+        audit.record(staff["uid"], "reference.grade_upsert", "grade", id)

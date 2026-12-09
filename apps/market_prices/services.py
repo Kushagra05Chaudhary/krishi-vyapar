@@ -13,8 +13,9 @@ from apps.audit import services as audit
 from apps.catalog import services as catalog
 from services import db
 from services.errors import Forbidden, NotFound, ValidationFailed
-from services.ids import new_id
+from services.ids import new_id, parse_uuid
 from services.money import CURRENCY, MoneyError, parse_rupees
+from services.pagination import clamp_pagination
 
 
 def freshness(observed_on: date, today: date | None = None) -> str:
@@ -37,12 +38,13 @@ def create_source(staff, *, name, licence_notes, retrieval_method, reference="",
     if not (name or "").strip() or not (licence_notes or "").strip() or not (retrieval_method or "").strip():
         raise ValidationFailed(_("Source name, licence/permission notes and retrieval method are required."))
     sid = new_id()
-    db.execute(
-        """INSERT INTO app.price_sources (id, name, licence_notes, retrieval_method, reference, is_demo)
-           VALUES (%s, %s, %s, %s, %s, %s)""",
-        (sid, name.strip(), licence_notes.strip(), retrieval_method.strip(), (reference or "").strip(), bool(is_demo)),
-    )
-    audit.record(staff["uid"], "price_source.create", "price_source", sid, {"name": name, "is_demo": bool(is_demo)})
+    with db.transaction():
+        db.execute(
+            """INSERT INTO app.price_sources (id, name, licence_notes, retrieval_method, reference, is_demo)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (sid, name.strip(), licence_notes.strip(), retrieval_method.strip(), (reference or "").strip(), bool(is_demo)),
+        )
+        audit.record(staff["uid"], "price_source.create", "price_source", sid, {"name": name, "is_demo": bool(is_demo)})
     return db.fetch_one("SELECT * FROM app.price_sources WHERE id = %s", (sid,))
 
 
@@ -66,7 +68,11 @@ def _validate_price_payload(data):
     clean["grade_id"] = data.get("grade_id") or None
     if clean["grade_id"] and not db.fetch_one("SELECT 1 FROM app.quality_grades WHERE id = %s", (clean["grade_id"],)):
         errors["grade_id"] = [_("Unknown grade.")]
-    src_id = data.get("source_id")
+    src_id_raw = data.get("source_id")
+    try:
+        src_id = parse_uuid(src_id_raw, "source_id")
+    except ValidationFailed:
+        src_id = None
     if not src_id or not db.fetch_one("SELECT 1 FROM app.price_sources WHERE id = %s", (src_id,)):
         errors["source_id"] = [_("Choose a registered price source.")]
     clean["source_id"] = src_id
@@ -125,17 +131,20 @@ def _validate_price_payload(data):
 def add_price(staff, data, correction_of=None):
     if not roles.has_perm(staff, "price.manage"):
         raise Forbidden(_("You do not have permission for this action."))
+    if correction_of is not None:
+        correction_of = parse_uuid(correction_of, "correction_of")
     clean = _validate_price_payload(data)
     pid = new_id()
-    db.execute(
-        """INSERT INTO app.market_prices (id, crop_id, variety_id, grade_id, market_id, observed_on,
-               min_paise, modal_paise, max_paise, unit_id, currency, source_id, status, correction_of, note, imported_by)
-           VALUES (%(id)s, %(crop_id)s, %(variety_id)s, %(grade_id)s, %(market_id)s, %(observed_on)s,
-               %(min_paise)s, %(modal_paise)s, %(max_paise)s, %(unit_id)s, %(currency)s, %(source_id)s,
-               'active', %(correction_of)s, %(note)s, %(imported_by)s)""",
-        {**clean, "id": pid, "currency": CURRENCY, "correction_of": correction_of, "imported_by": staff["uid"]},
-    )
-    audit.record(staff["uid"], "market_price.add", "market_price", pid, {"crop_id": clean["crop_id"]})
+    with db.transaction():
+        db.execute(
+            """INSERT INTO app.market_prices (id, crop_id, variety_id, grade_id, market_id, observed_on,
+                   min_paise, modal_paise, max_paise, unit_id, currency, source_id, status, correction_of, note, imported_by)
+               VALUES (%(id)s, %(crop_id)s, %(variety_id)s, %(grade_id)s, %(market_id)s, %(observed_on)s,
+                   %(min_paise)s, %(modal_paise)s, %(max_paise)s, %(unit_id)s, %(currency)s, %(source_id)s,
+                   'active', %(correction_of)s, %(note)s, %(imported_by)s)""",
+            {**clean, "id": pid, "currency": CURRENCY, "correction_of": correction_of, "imported_by": staff["uid"]},
+        )
+        audit.record(staff["uid"], "market_price.add", "market_price", pid, {"crop_id": clean["crop_id"]})
     return get_price(pid)
 
 
@@ -165,6 +174,7 @@ def correct_price(staff, price_id, action, data=None, note=""):
     """Correct or retract a price record without deleting audit history (FR-078)."""
     if not roles.has_perm(staff, "price.manage"):
         raise Forbidden(_("You do not have permission for this action."))
+    price_id = parse_uuid(price_id, "price_id")
     if action not in ("corrected", "retracted"):
         raise ValidationFailed(_("Invalid action."))
     orig = db.fetch_one("SELECT * FROM app.market_prices WHERE id = %s", (price_id,))
@@ -195,6 +205,7 @@ def import_csv(staff, csv_text: str, source_id: str):
     """
     if not roles.has_perm(staff, "price.manage"):
         raise Forbidden(_("You do not have permission for this action."))
+    source_id = parse_uuid(source_id, "source_id")
     if not db.fetch_one("SELECT 1 FROM app.price_sources WHERE id = %s", (source_id,)):
         raise ValidationFailed(_("Choose a valid price source."))
     reader = csv.DictReader(io.StringIO((csv_text or "").strip()))
@@ -278,8 +289,9 @@ def search_prices(filters: dict, limit=40, offset=0):
                 sql.append(f"AND p.observed_on {op} %s")
             except ValueError:
                 pass
+    lim, off = clamp_pagination(limit, offset, default_limit=40, max_limit=100)
     sql.append("ORDER BY p.observed_on DESC, p.imported_at DESC LIMIT %s OFFSET %s")
-    params += [min(int(limit), 100), int(offset)]
+    params += [lim, off]
     rows = db.fetch_all(" ".join(sql), params)
     today = date.today()
     for r in rows:

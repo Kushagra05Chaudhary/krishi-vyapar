@@ -32,10 +32,10 @@
       {% endif %}
       {% if listing.status == "active" or listing.status == "partially_reserved" %}
         <button type="submit" name="target" value="paused" class="btn btn-secondary">{% trans "Pause" %}</button>
-        <button type="submit" name="target" value="closed" class="btn btn-danger" onclick="return confirm('Close this listing?')">{% trans "Close" %}</button>
+        <button type="submit" name="target" value="closed" class="btn btn-danger" data-confirm="{% trans 'Close this listing?' %}">{% trans "Close" %}</button>
       {% endif %}
       {% if listing.status in "draft,active,paused" %}
-        <button type="submit" name="target" value="withdrawn" class="btn btn-danger" onclick="return confirm('Withdraw this listing?')">{% trans "Withdraw" %}</button>
+        <button type="submit" name="target" value="withdrawn" class="btn btn-danger" data-confirm="{% trans 'Withdraw this listing?' %}">{% trans "Withdraw" %}</button>
       {% endif %}
     </form>
   </div>

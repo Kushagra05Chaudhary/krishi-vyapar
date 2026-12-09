@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Consents & Data Requests" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Consent Records & Privacy Data Requests" %}</h1>
+
+<div class="card">
+  <form method="get" class="grid grid-3">
+    <div class="field"><label>{% trans "Username, Name, or Details" %}</label><input type="text" name="q" value="{{ filters.q }}"></div>
+    <div class="field"><label>{% trans "Consent Type" %}</label><input type="text" name="consent_type" value="{{ filters.consent_type }}" placeholder="terms / privacy"></div>
+    <div class="field">
+      <label>{% trans "Data Request Status" %}</label>
+      <select name="req_status">
+        <option value="">{% trans "All statuses" %}</option>
+        {% for st in req_statuses %}<option value="{{ st }}" {% if filters.req_status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="actions"><button type="submit" class="btn btn-primary btn-sm">{% trans "Filter" %}</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>{% trans "Data Requests" %}</h2>
+  {% for r in data_requests %}
+    <div style="border-bottom:1px solid var(--border);padding:0.6rem 0">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem">
+        <strong>{{ r.display_name }} ({{ r.username }}) — {{ r.kind }}</strong>
+        <div>
+          {% include "_badge.html" with status=r.status %}
+          <span class="small muted">{{ r.created_at|date:"Y-m-d H:i" }}{% if r.handled_by_username %} · {{ r.handled_by_username }}{% endif %}</span>
+        </div>
+      </div>
+      <p class="small">{{ r.details }}</p>
+      {% if can_manage_requests and r.status == "open" %}
+        <form method="post" class="actions" style="align-items:flex-end">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="data_request">
+          <input type="hidden" name="request_id" value="{{ r.id }}">
+          <div style="flex:1;min-width:200px"><label class="small">{% trans "Handling Note / Reason" %}</label><input type="text" name="note" placeholder="{% trans 'Required when rejecting' %}"></div>
+          <button type="submit" name="decision" value="completed" class="btn btn-primary btn-sm">{% trans "Complete" %}</button>
+          <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm">{% trans "Reject" %}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p class="muted small">{% trans "No data requests matched." %}</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>{% trans "Consent Ledger" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>When</th><th>User</th><th>Type</th><th>Notice Version</th><th>Granted</th><th>Source</th></tr></thead>
+      <tbody>
+        {% for c in consents %}
+          <tr>
+            <td class="small">{{ c.created_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ c.display_name }} ({{ c.username }})</td>
+            <td>{{ c.consent_type }}</td>
+            <td>{{ c.notice_version }}</td>
+            <td>{{ c.granted|yesno:"Yes,No" }}</td>
+            <td>{{ c.source }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">{% trans "No consent records matched." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="actions">
+  {% if offset > 0 %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&consent_type={{ filters.consent_type|urlencode }}&req_status={{ filters.req_status|urlencode }}&offset={{ prev_offset }}&limit={{ limit }}">← {% trans "Previous" %}</a>{% endif %}
+  {% if next_offset %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&consent_type={{ filters.consent_type|urlencode }}&req_status={{ filters.req_status|urlencode }}&offset={{ next_offset }}&limit={{ limit }}">{% trans "Next" %} →</a>{% endif %}
+</div>
+{% endblock %}

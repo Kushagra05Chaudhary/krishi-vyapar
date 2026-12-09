@@ -27,7 +27,7 @@
     <form method="post" style="margin-top:1rem">
       {% csrf_token %}
       <input type="hidden" name="action" value="withdraw">
-      <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Withdraw this offer?')">{% trans "Withdraw Offer" %}</button>
+      <button type="submit" class="btn btn-danger btn-sm" data-confirm="{% trans 'Withdraw this offer?' %}">{% trans "Withdraw Offer" %}</button>
     </form>
   {% endif %}
 </div>

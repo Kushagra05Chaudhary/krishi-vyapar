@@ -31,10 +31,18 @@ def _dsn() -> str:
 def get_conn() -> psycopg.Connection:
     conn = getattr(_local, "conn", None)
     if conn is None or conn.closed or conn.broken:
+        kwargs = {
+            "row_factory": dict_row,
+            "autocommit": True,
+            "connect_timeout": getattr(settings, "DB_CONNECT_TIMEOUT", 10),
+            "prepare_threshold": getattr(settings, "DB_PREPARE_THRESHOLD", None),
+        }
+        opts = getattr(settings, "DB_CONNECTION_OPTIONS", "-c search_path=app,public")
+        if opts:
+            kwargs["options"] = opts
         try:
-            conn = psycopg.connect(_dsn(), row_factory=dict_row, autocommit=True,
-                                   connect_timeout=10, options="-c search_path=app,public")
-        except psycopg.OperationalError as exc:
+            conn = psycopg.connect(_dsn(), **kwargs)
+        except (psycopg.OperationalError, psycopg.InterfaceError) as exc:
             raise DatabaseUnavailable(str(exc)) from exc
         _local.conn = conn
     return conn
@@ -43,23 +51,30 @@ def get_conn() -> psycopg.Connection:
 def close_conn():
     conn = getattr(_local, "conn", None)
     if conn is not None and not conn.closed:
-        conn.close()
+        try:
+            conn.close()
+        except psycopg.Error:
+            pass
     _local.conn = None
 
 
 @contextmanager
 def transaction():
     """Atomic block. Nested calls create savepoints."""
-    conn = get_conn()
-    with conn.transaction():
-        yield conn
+    try:
+        conn = get_conn()
+        with conn.transaction():
+            yield conn
+    except (psycopg.OperationalError, psycopg.InterfaceError) as exc:
+        close_conn()
+        raise DatabaseUnavailable(str(exc)) from exc
 
 
 def _run(sql, params=None):
     try:
         conn = get_conn()
         return conn.execute(sql) if params is None else conn.execute(sql, params)
-    except psycopg.OperationalError as exc:
+    except (psycopg.OperationalError, psycopg.InterfaceError) as exc:
         close_conn()
         raise DatabaseUnavailable(str(exc)) from exc
 

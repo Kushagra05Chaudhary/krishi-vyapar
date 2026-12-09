@@ -21,6 +21,9 @@ from apps.profiles import services as profiles
 from apps.staff import services as staff_svc
 from apps.support import services as support
 from services import auth, db
+from services.client_ip import get_client_ip
+from services.errors import Forbidden, NotFound
+from services.pagination import parse_pagination
 
 
 def _clean(obj):
@@ -33,11 +36,6 @@ def _clean(obj):
     if isinstance(obj, (datetime, date)):
         return obj.isoformat()
     return obj
-
-
-def _ip(request):
-    fwd = request.META.get("HTTP_X_FORWARDED_FOR")
-    return fwd.split(",")[0].strip() if fwd else request.META.get("REMOTE_ADDR", "0.0.0.0")
 
 
 class HealthView(APIView):
@@ -79,7 +77,7 @@ class LoginAPIView(APIView):
 
     def post(self, request):
         d = request.data
-        user, sess = accounts.login(d.get("identifier", ""), d.get("password", ""), ip=_ip(request))
+        user, sess = accounts.login(d.get("identifier", ""), d.get("password", ""), ip=get_client_ip(request))
         return Response(
             {
                 "access_token": sess.access_token,
@@ -100,6 +98,32 @@ class RefreshAPIView(APIView):
             raise auth.AuthError("refresh_token required")
         sess = auth.provider().refresh(rt)
         return Response({"access_token": sess.access_token, "refresh_token": sess.refresh_token, "expires_at": sess.expires_at})
+
+
+class PasswordResetRequestAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        accounts.request_password_reset(request.data.get("identifier", ""), ip=get_client_ip(request))
+        return Response({"ok": True, "message": "If an active account matches, password reset instructions have been sent."})
+
+
+class PasswordResetConfirmAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        accounts.complete_password_reset(
+            recovery_token=request.data.get("recovery_token"),
+            new_password=request.data.get("new_password"),
+            confirm_password=request.data.get("confirm_password"),
+            ip=get_client_ip(request),
+        )
+        resp = Response({"ok": True, "message": "Password updated. Please sign in with your new password."})
+        resp["Cache-Control"] = "no-store"
+        resp["Referrer-Policy"] = "no-referrer"
+        return resp
 
 
 class LogoutAPIView(APIView):
@@ -144,6 +168,35 @@ class BuyerProfileAPIView(APIView):
 
     def put(self, request):
         return Response(_clean(profiles.save_buyer_profile(request.user, request.data)))
+
+
+class TransporterProfileAPIView(APIView):
+    permission_classes = [IsActiveAppUser, HasRole]
+    allowed_roles = (roles.TRANSPORTER,)
+
+    def get(self, request):
+        prof = profiles.transporter_profile(request.user["uid"])
+        return Response(
+            _clean(
+                {
+                    "profile": prof,
+                    "completeness": profiles.transporter_profile_completeness(prof),
+                    "verification_status": request.user["verification_status"],
+                }
+            )
+        )
+
+    def put(self, request):
+        prof = profiles.save_transporter_profile(request.user, request.data)
+        return Response(
+            _clean(
+                {
+                    "profile": prof,
+                    "completeness": profiles.transporter_profile_completeness(prof),
+                    "verification_status": request.user["verification_status"],
+                }
+            )
+        )
 
 
 class FPOAuthAPIView(APIView):
@@ -203,7 +256,8 @@ class MarketPriceListCreateAPIView(APIView):
 
     def get(self, request):
         filters = {k: request.GET.get(k, "") for k in ("q", "crop_id", "market_id", "variety_id", "grade_id", "date_from", "date_to")}
-        rows = prices.search_prices(filters, limit=int(request.GET.get("limit", 40)), offset=int(request.GET.get("offset", 0)))
+        limit, offset = parse_pagination(request.GET, default_limit=40, max_limit=100)
+        rows = prices.search_prices(filters, limit=limit, offset=offset)
         return Response({"results": _clean(rows)})
 
     def post(self, request):
@@ -217,10 +271,12 @@ class ListingsAPIView(APIView):
 
     def get(self, request):
         if request.GET.get("mine") == "1":
-            rows = listings.for_farmer(request.user["uid"])
+            limit, offset = parse_pagination(request.GET, default_limit=50, max_limit=100)
+            rows = listings.for_farmer(request.user["uid"], limit=limit, offset=offset)
             return Response({"results": _clean(rows)})
         filters = {k: request.GET.get(k, "") for k in ("q", "crop_id", "variety_id", "grade_id", "district", "min_quantity", "available_by")}
-        rows = listings.search(filters, limit=int(request.GET.get("limit", 20)), offset=int(request.GET.get("offset", 0)))
+        limit, offset = parse_pagination(request.GET, default_limit=20, max_limit=50)
+        rows = listings.search(filters, limit=limit, offset=offset)
         return Response({"results": _clean(rows)})
 
     def post(self, request):
@@ -240,7 +296,7 @@ class ListingDetailAPIView(APIView):
         try:
             row = listings.get_for_manage(request.user, listing_id)
             return Response(_clean(row))
-        except Exception:
+        except (Forbidden, NotFound):
             pub = listings.public_view(listing_id)
             if not pub:
                 return Response({"error": {"code": "not_found", "message": "Listing not found."}}, status=404)
@@ -259,12 +315,15 @@ class OffersAPIView(APIView):
     permission_classes = [IsActiveAppUser]
 
     def get(self, request):
+        limit, offset = parse_pagination(request.GET, default_limit=50, max_limit=100)
         if request.user["role"] == roles.BUYER:
-            rows = offers.list_for_buyer(request.user["uid"])
-        elif request.user["role"] in (roles.FARMER, roles.FPO):
-            rows = offers.list_for_farmer(request.user["uid"])
+            rows = offers.list_for_buyer(request.user["uid"], limit=limit, offset=offset)
+        elif request.user["role"] == roles.FARMER:
+            rows = offers.list_for_farmer(request.user["uid"], limit=limit, offset=offset)
+        elif request.user["role"] == roles.FPO:
+            rows = offers.list_for_fpo(request.user["uid"], limit=limit, offset=offset)
         elif roles.has_perm(request.user, "offers.view_all") and request.GET.get("listing_id"):
-            rows = offers.list_for_listing(request.user, request.GET["listing_id"])
+            rows = offers.list_for_listing(request.user, request.GET["listing_id"], limit=limit)
         else:
             rows = []
         return Response({"results": _clean(rows)})
@@ -304,7 +363,8 @@ class OrdersAPIView(APIView):
     permission_classes = [IsActiveAppUser]
 
     def get(self, request):
-        return Response({"results": _clean(orders.list_for_user(request.user))})
+        limit, offset = parse_pagination(request.GET, default_limit=40, max_limit=100)
+        return Response({"results": _clean(orders.list_for_user(request.user, limit=limit, offset=offset))})
 
 
 class OrderDetailAPIView(APIView):
@@ -352,7 +412,17 @@ class TransporterJobsAPIView(APIView):
     allowed_roles = (roles.TRANSPORTER,)
 
     def get(self, request):
-        return Response({"results": _clean(orders.jobs_for_transporter(request.user["uid"]))})
+        limit, _offset = parse_pagination(request.GET, default_limit=50, max_limit=100)
+        return Response({"results": _clean(orders.jobs_for_transporter(request.user["uid"], limit=limit))})
+
+
+class TransporterJobStatusAPIView(APIView):
+    permission_classes = [IsActiveAppUser, HasRole]
+    allowed_roles = (roles.TRANSPORTER,)
+
+    def post(self, request, job_id):
+        orders.update_transport_status(request.user, job_id, request.data.get("status"))
+        return Response({"ok": True})
 
 
 # ------------------------------------------------------------------ notifications, support, disputes
@@ -360,7 +430,13 @@ class NotificationsAPIView(APIView):
     permission_classes = [IsActiveAppUser]
 
     def get(self, request):
-        items = notifications.inbox(request.user["uid"], unread_only=request.GET.get("unread") == "1")
+        limit, offset = parse_pagination(request.GET, default_limit=30, max_limit=100)
+        items = notifications.inbox(
+            request.user["uid"],
+            limit=limit,
+            offset=offset,
+            unread_only=request.GET.get("unread") == "1",
+        )
         for it in items:
             it["message"] = notifications.render(it, request.user.get("preferred_language"))
         return Response({"results": _clean(items), "unread": notifications.unread_count(request.user["uid"])})
@@ -393,7 +469,8 @@ class SupportTicketsAPIView(APIView):
     permission_classes = [IsActiveAppUser]
 
     def get(self, request):
-        return Response({"results": _clean(support.list_tickets(request.user))})
+        limit, _offset = parse_pagination(request.GET, default_limit=50, max_limit=100)
+        return Response({"results": _clean(support.list_tickets(request.user, limit=limit))})
 
     def post(self, request):
         t = support.create_ticket(
@@ -409,7 +486,8 @@ class DisputesAPIView(APIView):
     permission_classes = [IsActiveAppUser]
 
     def get(self, request):
-        return Response({"results": _clean(support.list_disputes(request.user))})
+        limit, _offset = parse_pagination(request.GET, default_limit=50, max_limit=100)
+        return Response({"results": _clean(support.list_disputes(request.user, limit=limit))})
 
     def post(self, request):
         d = support.open_dispute(
@@ -427,7 +505,10 @@ class StaffVerificationAPIView(APIView):
     required_perm = "verification.review"
 
     def get(self, request):
-        return Response({"results": _clean(profiles.verification_queue(request.GET.get("status", "pending")))})
+        limit, offset = parse_pagination(request.GET, default_limit=50, max_limit=100)
+        return Response(
+            {"results": _clean(profiles.verification_queue(request.GET.get("status", "pending"), limit=limit, offset=offset))}
+        )
 
     def post(self, request):
         profiles.decide_verification(
@@ -458,7 +539,8 @@ class StaffAuditAPIView(APIView):
     required_perm = "audit.view"
 
     def get(self, request):
-        return Response({"results": _clean(audit.list_events(limit=int(request.GET.get("limit", 50))))})
+        limit, offset = parse_pagination(request.GET, default_limit=50, max_limit=100)
+        return Response({"results": _clean(audit.list_events(limit=limit, offset=offset))})
 
 
 class StaffReportExportAPIView(APIView):

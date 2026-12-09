@@ -68,7 +68,7 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="reject">
         <div class="field"><label>{% trans "Rejection Reason (optional)" %}</label><input type="text" name="reason"></div>
-        <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Reject this offer?')">✕ {% trans "Reject Offer" %}</button>
+        <button type="submit" class="btn btn-danger btn-sm" data-confirm="{% trans 'Reject this offer?' %}">✕ {% trans "Reject Offer" %}</button>
       </form>
     </div>
 

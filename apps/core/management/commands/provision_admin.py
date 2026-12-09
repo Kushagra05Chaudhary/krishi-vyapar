@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts import roles
 from apps.accounts import services as accounts
+from services import auth
 from services.errors import DomainError
 
 
@@ -31,4 +32,8 @@ class Command(BaseCommand):
             )
         except DomainError as exc:
             raise CommandError(f"{exc.message} {exc.errors}") from exc
+        except auth.AuthError as exc:
+            raise CommandError(f"Authentication provider error: {exc.diagnostic or exc}") from None
+        except auth.AuthUnavailable as exc:
+            raise CommandError(f"Authentication provider unavailable: {exc}") from None
         self.stdout.write(self.style.SUCCESS(f"Provisioned {user['role']} '{user['username']}' ({user['uid']})."))

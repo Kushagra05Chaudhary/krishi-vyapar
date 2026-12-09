@@ -11,9 +11,12 @@
 </div>
 {% for u in queue %}
   <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
       <strong>{{ u.display_name }} ({{ u.username }}) — {{ u.role|role_label }}</strong>
-      {% include "_badge.html" with status=u.verification_status %}
+      <div class="actions" style="margin:0">
+        {% include "_badge.html" with status=u.verification_status %}
+        <a class="btn btn-secondary btn-sm" href="/staff/verifications/{{ u.uid }}/">{% trans "Inspect Profile & History" %}</a>
+      </div>
     </div>
     <form method="post" class="actions" style="align-items:flex-end">
       {% csrf_token %}
@@ -27,4 +30,8 @@
 {% empty %}
   <div class="card"><p class="muted">{% trans "No users in this queue." %}</p></div>
 {% endfor %}
+<div class="actions">
+  {% if offset > 0 %}<a class="btn btn-secondary btn-sm" href="?status={{ status_filter }}&offset={{ prev_offset }}&limit={{ limit }}">← {% trans "Previous" %}</a>{% endif %}
+  {% if next_offset %}<a class="btn btn-secondary btn-sm" href="?status={{ status_filter }}&offset={{ next_offset }}&limit={{ limit }}">{% trans "Next" %} →</a>{% endif %}
+</div>
 {% endblock %}

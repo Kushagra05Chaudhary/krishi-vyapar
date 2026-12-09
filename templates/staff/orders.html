@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Staff Orders Console" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Orders Console (Read-Only)" %}</h1>
+
+<div class="card">
+  <form method="get" class="grid grid-3">
+    <div class="field"><label>{% trans "Order Ref or ID" %}</label><input type="text" name="q" value="{{ filters.q }}" placeholder="FTM-... or UUID"></div>
+    <div class="field"><label>{% trans "Buyer or Farmer" %}</label><input type="text" name="party" value="{{ filters.party }}" placeholder="Username or name"></div>
+    <div class="field">
+      <label>{% trans "Status" %}</label>
+      <select name="status">
+        <option value="">{% trans "All statuses" %}</option>
+        {% for st in statuses %}<option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>{% trans "Crop" %}</label>
+      <select name="crop_id">
+        <option value="">{% trans "All crops" %}</option>
+        {% for c in crops %}<option value="{{ c.id }}" {% if filters.crop_id == c.id %}selected{% endif %}>{{ c.name_en }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>{% trans "From Date" %}</label><input type="date" name="date_from" value="{{ filters.date_from }}"></div>
+    <div class="field"><label>{% trans "To Date" %}</label><input type="date" name="date_to" value="{{ filters.date_to }}"></div>
+    <div class="actions"><button type="submit" class="btn btn-primary btn-sm">{% trans "Filter Orders" %}</button></div>
+  </form>
+</div>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr><th>Ref</th><th>Farmer</th><th>Buyer</th><th>Crop & Qty</th><th>Status</th><th>Payment</th><th>Disputes / Transport</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+      {% for o in orders %}
+        <tr>
+          <td>{{ o.reference }}</td>
+          <td>{{ o.farmer_name }} ({{ o.farmer_username }})</td>
+          <td>{{ o.buyer_org|default:o.buyer_name }} ({{ o.buyer_username }})</td>
+          <td>{{ o.terms_snapshot.crop_name_en }} · {{ o.quantity }} {{ o.terms_snapshot.rate_unit_id }}</td>
+          <td>{% include "_badge.html" with status=o.status %}</td>
+          <td>{% include "_badge.html" with status=o.payment_status %}</td>
+          <td>{{ o.open_disputes }} open / {{ o.transport_count }} jobs</td>
+          <td><a class="btn btn-secondary btn-sm" href="/staff/orders/{{ o.id }}/">{% trans "Inspect" %}</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="muted">{% trans "No orders matched the filters." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="actions">
+  {% if offset > 0 %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&status={{ filters.status|urlencode }}&crop_id={{ filters.crop_id|urlencode }}&party={{ filters.party|urlencode }}&date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&offset={{ prev_offset }}&limit={{ limit }}">← {% trans "Previous" %}</a>{% endif %}
+  {% if next_offset %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&status={{ filters.status|urlencode }}&crop_id={{ filters.crop_id|urlencode }}&party={{ filters.party|urlencode }}&date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&offset={{ next_offset }}&limit={{ limit }}">{% trans "Next" %} →</a>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Order Inspector" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/staff/orders/">← {% trans "Orders Console" %}</a>
+  <a class="btn btn-secondary btn-sm" href="/staff/">{% trans "Staff Home" %}</a>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{{ order.reference }}</h1>
+    <div>
+      {% include "_badge.html" with status=order.status %}
+      {% include "_badge.html" with status=order.payment_status %}
+    </div>
+  </div>
+  <dl class="kv">
+    <dt>{% trans "Order ID" %}</dt><dd>{{ order.id }}</dd>
+    <dt>{% trans "Farmer" %}</dt><dd>{{ order.farmer_name }}</dd>
+    <dt>{% trans "Buyer" %}</dt><dd>{{ order.buyer_org|default:order.buyer_name }}</dd>
+    <dt>{% trans "Crop & Qty" %}</dt><dd>{{ order.terms_snapshot.crop_name_en }} · {{ order.quantity }} {{ order.terms_snapshot.rate_unit_id }}</dd>
+    <dt>{% trans "Pickup District" %}</dt><dd>{{ order.terms_snapshot.pickup_district }}</dd>
+    <dt>{% trans "Estimated Net" %}</dt><dd>{{ order.terms_snapshot.economics.net_paise|paise }}</dd>
+  </dl>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Weighments" %} ({{ order.weighments|length }})</h2>
+    {% for w in order.weighments %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        <strong>{{ w.measured_quantity }} {{ w.unit_id }}</strong> · Deductions: {{ w.agreed_deductions_paise|paise }}
+        <div class="small muted">{{ w.quality_observation|default:"—" }}</div>
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No weighments recorded." %}</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Transport Jobs" %} ({{ order.transport_jobs|length }})</h2>
+    {% for t in order.transport_jobs %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        <strong>{{ t.pickup_location }} → {{ t.destination }}</strong> {% include "_badge.html" with status=t.status %}
+        <div class="small muted">{{ t.transporter_name|default:"Unassigned" }} · {{ t.vehicle_details|default:"—" }}</div>
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No transport jobs linked." %}</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Payment Declarations" %} ({{ order.payments|length }})</h2>
+    {% for p in order.payments %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        <strong>{{ p.amount_paise|paise }}</strong> · {{ p.method }} · {{ p.paid_on }} {% include "_badge.html" with status=p.status %}
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No payment declarations recorded." %}</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Disputes" %} ({{ order.disputes|length }})</h2>
+    {% for d in order.disputes %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        <strong>{{ d.category }}</strong> {% include "_badge.html" with status=d.status %}
+        <div class="small muted">{{ d.description }}</div>
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No disputes linked." %}</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>{% trans "Order Events" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>{% trans "When" %}</th><th>{% trans "Event" %}</th><th>{% trans "Transition" %}</th><th>{% trans "Actor" %}</th><th>{% trans "Note" %}</th></tr></thead>
+      <tbody>
+        {% for ev in order.events %}
+          <tr>
+            <td>{{ ev.created_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ ev.event_type }}</td>
+            <td>{{ ev.from_status|default:"—" }} → {{ ev.to_status|default:"—" }}</td>
+            <td>{{ ev.actor_name|default:"System" }}</td>
+            <td>{{ ev.note|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">{% trans "No order events recorded." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

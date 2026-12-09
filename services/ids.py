@@ -2,9 +2,28 @@ import secrets
 import uuid
 from datetime import datetime, timezone
 
+from django.utils.translation import gettext as _
+
+from services.errors import ValidationFailed
+
 
 def new_id() -> uuid.UUID:
     return uuid.uuid4()
+
+
+def parse_uuid(value, field_name: str = "id") -> str:
+    """Validate a UUID (uuid.UUID or string) before SQL execution; raise HTTP 400 on invalid input."""
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if not isinstance(value, str):
+        raise ValidationFailed(_("Invalid identifier."), {field_name: [_("Invalid UUID.")]})
+    raw = value.strip()
+    if not raw:
+        raise ValidationFailed(_("Invalid identifier."), {field_name: [_("Invalid UUID.")]})
+    try:
+        return str(uuid.UUID(raw))
+    except (ValueError, AttributeError) as exc:
+        raise ValidationFailed(_("Invalid identifier."), {field_name: [_("Invalid UUID.")]}) from exc
 
 
 def order_reference() -> str:

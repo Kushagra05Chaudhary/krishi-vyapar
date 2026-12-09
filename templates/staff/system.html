@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "System Health & Schema" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Read-Only System Health & Schema Dashboard" %}</h1>
+
+{% if health.failures %}
+  <div class="alert alert-error">
+    <strong>{% trans "Failures Detected:" %}</strong>
+    <ul>{% for f in health.failures %}<li>{{ f }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+{% if health.warnings %}
+  <div class="alert alert-info-blue">
+    <strong>{% trans "Operational Warnings:" %}</strong>
+    <ul>{% for w in health.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+
+<div class="grid grid-3">
+  <div class="card"><div class="small muted">Database</div><div style="font-size:1.4rem;font-weight:700">{{ health.db_ok|yesno:"Connected,Unavailable" }} (PG {{ health.pg_version }})</div></div>
+  <div class="card"><div class="small muted">Django / Auth</div><div style="font-size:1.4rem;font-weight:700">{{ health.django_version }} / {{ health.auth_provider }}</div></div>
+  <div class="card"><div class="small muted">App Schema Tables</div><div style="font-size:1.4rem;font-weight:700">{{ health.table_count }} ({{ health.missing_tables|length }} missing)</div></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Security & Runtime Flags" %}</h2>
+    <dl class="kv">
+      <dt>DEBUG</dt><dd>{{ health.debug }}</dd>
+      <dt>PgBouncer prepare_threshold</dt><dd>{{ health.db_prepare_threshold|default:"None (disabled)" }}</dd>
+      <dt>CSP Middleware</dt><dd>{{ health.csp_enabled|yesno:"Enabled,Disabled" }}</dd>
+      <dt>Web Push (VAPID)</dt><dd>{{ health.webpush_enabled|yesno:"Configured,Disabled" }}</dd>
+      <dt>RLS Disabled Tables</dt><dd>{{ health.rls_disabled_tables|length }}</dd>
+      <dt>Client Grants on Schema app</dt><dd>{{ health.unexpected_client_grants|length }}</dd>
+      <dt>Open Data Requests</dt><dd>{{ health.operational_counts.open_data_requests }}</dd>
+      <dt>Notification Failures</dt><dd>{{ health.operational_counts.notification_failures }}</dd>
+      <dt>Active Revoked Sessions</dt><dd>{{ health.operational_counts.active_revoked_sessions }}</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Applied Migrations" %}</h2>
+    {% for m in health.applied_migrations %}
+      <div class="small" style="border-bottom:1px solid var(--border);padding:0.35rem 0"><strong>{{ m.version }}</strong> · {{ m.applied_at|date:"Y-m-d H:i" }}</div>
+    {% empty %}
+      <p class="muted small">{% trans "No recorded migrations." %}</p>
+    {% endfor %}
+    {% if health.pending_migrations %}
+      <p class="small"><strong>{% trans "Pending:" %}</strong> {{ health.pending_migrations|join:", " }}</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>{% trans "Estimated Table Sizes (pg_stat_user_tables)" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Table</th><th>Approx Live Rows</th></tr></thead>
+      <tbody>
+        {% for row in health.approx_rows %}
+          <tr><td>{{ row.table_name }}</td><td>{{ row.approx_rows }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

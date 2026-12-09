@@ -15,7 +15,10 @@ from services.errors import DomainError
 
 @role_required(roles.FARMER, roles.FPO)
 def farmer_offers(request):
-    my_offers = offers.list_for_farmer(request.app_user["uid"])
+    if request.app_user["role"] == roles.FPO:
+        my_offers = offers.list_for_fpo(request.app_user["uid"])
+    else:
+        my_offers = offers.list_for_farmer(request.app_user["uid"])
     return render(request, "farmer/offers.html", {"offers": my_offers})
 
 

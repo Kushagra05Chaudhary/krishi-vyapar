@@ -15,8 +15,9 @@ from apps.profiles import services as profiles
 from services import db
 from services.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from services.ids import idempotency_key as norm_idem
-from services.ids import new_id, order_reference
+from services.ids import new_id, order_reference, parse_uuid
 from services.money import CURRENCY, MoneyError, offer_economics, parse_quantity, parse_rupees
+from services.pagination import clamp_pagination
 
 # Explicit order state machine (FR-054)
 ORDER_TRANSITIONS = {
@@ -48,6 +49,7 @@ def accept_offer(user, offer_id, idem_key=None):
     PostgreSQL transaction so two concurrent buyers/acceptances cannot oversell the last
     available quantity. Idempotent on `idem_key`.
     """
+    offer_id = parse_uuid(offer_id, "offer_id")
     ikey = norm_idem(idem_key)
 
     # Check idempotency early
@@ -176,15 +178,26 @@ def accept_offer(user, offer_id, idem_key=None):
     return get_order(user, order_id)
 
 
-def _is_party(user, order) -> bool:
-    if str(user["uid"]) in (str(order["farmer_uid"]), str(order["buyer_uid"])):
-        return True
+def _party_side(user, order) -> str | None:
+    if str(user["uid"]) == str(order["farmer_uid"]):
+        return "farmer"
+    if str(user["uid"]) == str(order["buyer_uid"]):
+        return "buyer"
     if user["role"] == roles.FPO and profiles.operator_can_act(user["uid"], order["farmer_uid"], "respond_offers"):
-        return True
-    return False
+        return "farmer"
+    return None
+
+
+def _is_party(user, order) -> bool:
+    return _party_side(user, order) is not None
+
+
+def can_mutate_order(user, order) -> bool:
+    return _party_side(user, order) is not None or roles.has_perm(user, "orders.manage")
 
 
 def get_order(user, order_id):
+    order_id = parse_uuid(order_id, "order_id")
     order = db.fetch_one(
         """SELECT o.*, fu.display_name AS farmer_name, bu.display_name AS buyer_name,
                   bp.organisation_name AS buyer_org
@@ -222,39 +235,48 @@ def get_order(user, order_id):
 
 
 def list_for_user(user, limit=40, offset=0):
+    lim, off = clamp_pagination(limit, offset, default_limit=40, max_limit=100)
     if user["role"] == roles.FARMER:
         return db.fetch_all(
             "SELECT * FROM app.orders WHERE farmer_uid = %s ORDER BY created_at DESC LIMIT %s OFFSET %s",
-            (user["uid"], min(limit, 100), offset),
+            (user["uid"], lim, off),
         )
     if user["role"] == roles.BUYER:
         return db.fetch_all(
             "SELECT * FROM app.orders WHERE buyer_uid = %s ORDER BY created_at DESC LIMIT %s OFFSET %s",
-            (user["uid"], min(limit, 100), offset),
+            (user["uid"], lim, off),
         )
     if user["role"] == roles.FPO:
         return db.fetch_all(
             """SELECT o.* FROM app.orders o
-               JOIN app.group_authorisations a ON a.farmer_uid = o.farmer_uid
-               JOIN app.farmer_groups g ON g.id = a.group_id
-               WHERE g.operator_uid = %s AND a.status = 'active'
+               WHERE EXISTS (
+                   SELECT 1
+                   FROM app.group_authorisations a
+                   JOIN app.farmer_groups g ON g.id = a.group_id
+                   WHERE a.farmer_uid = o.farmer_uid
+                     AND g.operator_uid = %s
+                     AND a.scope = 'respond_offers'
+                     AND a.status = 'active'
+               )
                ORDER BY o.created_at DESC LIMIT %s OFFSET %s""",
-            (user["uid"], min(limit, 100), offset),
+            (user["uid"], lim, off),
         )
     if roles.has_perm(user, "orders.view_all"):
         return db.fetch_all(
             "SELECT * FROM app.orders ORDER BY created_at DESC LIMIT %s OFFSET %s",
-            (min(limit, 100), offset),
+            (lim, off),
         )
     return []
 
 
 def transition_order(user, order_id, target, note="", scheduled_for=None):
+    order_id = parse_uuid(order_id, "order_id")
     with db.transaction():
         order = db.fetch_one("SELECT * FROM app.orders WHERE id = %s FOR UPDATE", (order_id,))
         if not order:
             raise NotFound(_("Order not found."))
-        if not (_is_party(user, order) or roles.has_perm(user, "orders.view_all")):
+        side = _party_side(user, order)
+        if not (side is not None or roles.has_perm(user, "orders.manage")):
             raise Forbidden(_("You do not have permission to update this order."))
         if order["status"] == "completed":
             raise Conflict(_("Completed orders cannot be changed."))
@@ -277,18 +299,34 @@ def transition_order(user, order_id, target, note="", scheduled_for=None):
                VALUES (%s, 'status_change', %s, %s, %s, %s)""",
             (order_id, order["status"], target, user["uid"], (note or "")[:500]),
         )
-        audit.record(user["uid"], f"order.{target}", "order", order_id, {"from": order["status"], "note": note})
+        audit.record(
+            user["uid"],
+            f"order.{target}",
+            "order",
+            order_id,
+            {"from": order["status"], "note": note},
+            on_behalf_of=order["farmer_uid"] if user["role"] == roles.FPO else None,
+        )
 
-    other = order["buyer_uid"] if str(user["uid"]) == str(order["farmer_uid"]) else order["farmer_uid"]
-    notify.notify(other, "order.status", {"ref": order["reference"], "status": target}, f"/orders/{order_id}/")
+    recipients = (
+        (order["buyer_uid"],)
+        if side == "farmer"
+        else (order["farmer_uid"],)
+        if side == "buyer"
+        else (order["farmer_uid"], order["buyer_uid"])
+    )
+    for recipient in recipients:
+        notify.notify(recipient, "order.status", {"ref": order["reference"], "status": target}, f"/orders/{order_id}/")
     return get_order(user, order_id)
 
 
 def record_weighment(user, order_id, data):
+    order_id = parse_uuid(order_id, "order_id")
     order = db.fetch_one("SELECT * FROM app.orders WHERE id = %s", (order_id,))
     if not order:
         raise NotFound(_("Order not found."))
-    if not (_is_party(user, order) or roles.has_perm(user, "orders.view_all")):
+    side = _party_side(user, order)
+    if not (side is not None or roles.has_perm(user, "orders.manage")):
         raise Forbidden(_("You cannot record weighment for this order."))
     if order["status"] in ("cancelled", "completed"):
         raise Conflict(_("Cannot record weighment on a closed order."))
@@ -306,8 +344,9 @@ def record_weighment(user, order_id, data):
         raise ValidationFailed(_("Invalid deduction amount."))
 
     wid = new_id()
-    farmer_ack = datetime.now(timezone.utc) if str(user["uid"]) == str(order["farmer_uid"]) else None
-    buyer_ack = datetime.now(timezone.utc) if str(user["uid"]) == str(order["buyer_uid"]) else None
+    now_utc = datetime.now(timezone.utc)
+    farmer_ack = now_utc if side == "farmer" else None
+    buyer_ack = now_utc if side == "buyer" else None
     with db.transaction():
         db.execute(
             """INSERT INTO app.weighments (id, order_id, measured_quantity, unit_id, quality_observation,
@@ -330,31 +369,57 @@ def record_weighment(user, order_id, data):
                VALUES (%s, 'weighment_recorded', %s, %s)""",
             (order_id, user["uid"], f"Measured {qty} {unit_id}"),
         )
-        audit.record(user["uid"], "order.weighment", "order", order_id, {"weighment_id": str(wid)})
+        audit.record(
+            user["uid"],
+            "order.weighment",
+            "order",
+            order_id,
+            {"weighment_id": str(wid)},
+            on_behalf_of=order["farmer_uid"] if user["role"] == roles.FPO else None,
+        )
 
-    other = order["buyer_uid"] if str(user["uid"]) == str(order["farmer_uid"]) else order["farmer_uid"]
-    notify.notify(other, "order.weighment", {"ref": order["reference"]}, f"/orders/{order_id}/")
+    recipients = (
+        (order["buyer_uid"],)
+        if side == "farmer"
+        else (order["farmer_uid"],)
+        if side == "buyer"
+        else (order["farmer_uid"], order["buyer_uid"])
+    )
+    for recipient in recipients:
+        notify.notify(recipient, "order.weighment", {"ref": order["reference"]}, f"/orders/{order_id}/")
     return wid
 
 
 def acknowledge_weighment(user, order_id, weighment_id):
+    order_id = parse_uuid(order_id, "order_id")
+    weighment_id = parse_uuid(weighment_id, "weighment_id")
     order = db.fetch_one("SELECT * FROM app.orders WHERE id = %s", (order_id,))
-    if not order or not _is_party(user, order):
+    side = _party_side(user, order) if order else None
+    if not order or side is None:
         raise Forbidden(_("You cannot acknowledge this weighment."))
-    col = "farmer_ack_at" if str(user["uid"]) == str(order["farmer_uid"]) else "buyer_ack_at"
-    n = db.execute(f"UPDATE app.weighments SET {col} = COALESCE({col}, now()) WHERE id = %s AND order_id = %s",
-                   (weighment_id, order_id))
-    if not n:
-        raise NotFound(_("Weighment record not found."))
-    db.execute(
-        "INSERT INTO app.order_events (order_id, event_type, actor_uid, note) VALUES (%s, 'weighment_ack', %s, %s)",
-        (order_id, user["uid"], f"Acknowledged by {user['role']}"),
-    )
-    audit.record(user["uid"], "order.weighment_ack", "order", order_id, {"weighment_id": str(weighment_id)})
+    col = "farmer_ack_at" if side == "farmer" else "buyer_ack_at"
+    with db.transaction():
+        n = db.execute(f"UPDATE app.weighments SET {col} = COALESCE({col}, now()) WHERE id = %s AND order_id = %s",
+                       (weighment_id, order_id))
+        if not n:
+            raise NotFound(_("Weighment record not found."))
+        db.execute(
+            "INSERT INTO app.order_events (order_id, event_type, actor_uid, note) VALUES (%s, 'weighment_ack', %s, %s)",
+            (order_id, user["uid"], f"Acknowledged by {user['role']}"),
+        )
+        audit.record(
+            user["uid"],
+            "order.weighment_ack",
+            "order",
+            order_id,
+            {"weighment_id": str(weighment_id), "side": side},
+            on_behalf_of=order["farmer_uid"] if user["role"] == roles.FPO else None,
+        )
 
 
 # ------------------------------------------------------------------ transport (FR-055, 2.3.4)
 def assign_transport(user, order_id, data):
+    order_id = parse_uuid(order_id, "order_id")
     order = db.fetch_one("SELECT * FROM app.orders WHERE id = %s", (order_id,))
     if not order:
         raise NotFound(_("Order not found."))
@@ -416,6 +481,7 @@ def jobs_for_transporter(transporter_uid, limit=50):
 def update_transport_status(transporter, job_id, target):
     if transporter["role"] != roles.TRANSPORTER:
         raise Forbidden(_("Only transporters can update transport jobs."))
+    job_id = parse_uuid(job_id, "job_id")
     with db.transaction():
         job = db.fetch_one("SELECT * FROM app.transport_jobs WHERE id = %s FOR UPDATE", (job_id,))
         if not job or str(job["transporter_uid"]) != str(transporter["uid"]):
@@ -436,10 +502,12 @@ def update_transport_status(transporter, job_id, target):
 # ------------------------------------------------------------------ payment records (FR-059..FR-064)
 def declare_payment(user, order_id, data):
     """Record a self-reported external payment declaration. Never verifies automatically."""
+    order_id = parse_uuid(order_id, "order_id")
     order = db.fetch_one("SELECT * FROM app.orders WHERE id = %s", (order_id,))
     if not order:
         raise NotFound(_("Order not found."))
-    if not _is_party(user, order):
+    side = _party_side(user, order)
+    if side is None:
         raise Forbidden(_("Only parties to this order can declare payments."))
     try:
         amount_paise = parse_rupees(data.get("amount_rupees"))
@@ -481,9 +549,16 @@ def declare_payment(user, order_id, data):
             "INSERT INTO app.order_events (order_id, event_type, actor_uid, note) VALUES (%s, 'payment_declared', %s, %s)",
             (order_id, user["uid"], f"Self-reported {data['method']} payment"),
         )
-        audit.record(user["uid"], "payment.declare", "payment_record", pid, {"order_id": str(order_id)})
+        audit.record(
+            user["uid"],
+            "payment.declare",
+            "payment_record",
+            pid,
+            {"order_id": str(order_id)},
+            on_behalf_of=order["farmer_uid"] if user["role"] == roles.FPO else None,
+        )
 
-    other = order["buyer_uid"] if str(user["uid"]) == str(order["farmer_uid"]) else order["farmer_uid"]
+    other = order["buyer_uid"] if side == "farmer" else order["farmer_uid"]
     notify.notify(other, "payment.declared", {"ref": order["reference"]}, f"/orders/{order_id}/")
     return pid
 
@@ -491,6 +566,7 @@ def declare_payment(user, order_id, data):
 def verify_payment(staff, payment_id, decision, note=""):
     if not roles.has_perm(staff, "payment.verify"):
         raise Forbidden(_("Only finance/reconciliation staff can verify payment records."))
+    payment_id = parse_uuid(payment_id, "payment_id")
     if decision not in ("verified", "rejected"):
         raise ValidationFailed(_("Invalid decision."))
     rec = db.fetch_one("SELECT * FROM app.payment_records WHERE id = %s", (payment_id,))
@@ -524,3 +600,166 @@ def pending_payments(limit=50):
            WHERE p.status = 'self_reported' ORDER BY p.created_at LIMIT %s""",
         (limit,),
     )
+
+
+def staff_list_orders(staff, *, q="", status="", crop_id="", party="", date_from="", date_to="", limit=30, offset=0):
+    if not roles.has_perm(staff, "orders.view_all"):
+        raise Forbidden(_("You do not have permission to view orders."))
+    lim, off = clamp_pagination(limit, offset, default_limit=30, max_limit=100)
+    sql = [
+        """SELECT o.*, fu.username AS farmer_username, fu.display_name AS farmer_name,
+                  bu.username AS buyer_username, bu.display_name AS buyer_name,
+                  bp.organisation_name AS buyer_org,
+                  (SELECT count(*) FROM app.disputes d WHERE d.order_id = o.id AND d.status IN ('open','under_review')) AS open_disputes,
+                  (SELECT count(*) FROM app.transport_jobs t WHERE t.order_id = o.id) AS transport_count
+           FROM app.orders o
+           JOIN app.users fu ON fu.uid = o.farmer_uid
+           JOIN app.users bu ON bu.uid = o.buyer_uid
+           LEFT JOIN app.buyer_profiles bp ON bp.uid = o.buyer_uid
+           WHERE true"""
+    ]
+    params = []
+    q_clean = (q or "").strip()
+    if q_clean:
+        like = f"%{q_clean}%"
+        sql.append("AND (o.reference ILIKE %s OR o.id::text ILIKE %s)")
+        params.extend([like, like])
+    st = (status or "").strip()
+    if st in ("confirmed", "scheduled", "ready_for_pickup", "picked_up", "delivered", "completed", "disputed", "cancelled"):
+        sql.append("AND o.status = %s")
+        params.append(st)
+    crop = (crop_id or "").strip()
+    if crop:
+        sql.append("AND o.terms_snapshot->>'crop_id' = %s")
+        params.append(crop)
+    party_clean = (party or "").strip()
+    if party_clean:
+        p_like = f"%{party_clean}%"
+        sql.append(
+            "AND (fu.username ILIKE %s OR fu.display_name ILIKE %s OR bu.username ILIKE %s OR bu.display_name ILIKE %s)"
+        )
+        params.extend([p_like, p_like, p_like, p_like])
+    for val, op in ((date_from, ">="), (date_to, "<=")):
+        if (val or "").strip():
+            try:
+                parsed = date.fromisoformat(str(val).strip())
+                sql.append(f"AND o.created_at::date {op} %s")
+                params.append(parsed)
+            except ValueError:
+                pass
+    sql.append("ORDER BY o.created_at DESC LIMIT %s OFFSET %s")
+    params.extend([lim, off])
+    return db.fetch_all(" ".join(sql), params)
+
+
+def staff_list_transport_jobs(staff, *, q="", status="", date_from="", date_to="", limit=30, offset=0):
+    if not (roles.has_perm(staff, "transport.view") or roles.has_perm(staff, "transport.assign")):
+        raise Forbidden(_("You do not have permission to view transport jobs."))
+    lim, off = clamp_pagination(limit, offset, default_limit=30, max_limit=100)
+    sql = [
+        """SELECT t.*, o.reference AS order_reference, o.status AS order_status,
+                  o.terms_snapshot->>'crop_name_en' AS crop_name,
+                  o.terms_snapshot->>'quantity' AS quantity,
+                  o.terms_snapshot->>'rate_unit_id' AS rate_unit_id,
+                  tu.username AS transporter_username, tu.display_name AS transporter_name,
+                  tu.verification_status AS transporter_verification,
+                  tp.vehicle_type AS transporter_vehicle, tp.district AS transporter_district,
+                  (SELECT count(*) FROM app.weighments w WHERE w.order_id = o.id) AS weighment_count
+           FROM app.transport_jobs t
+           JOIN app.orders o ON o.id = t.order_id
+           LEFT JOIN app.users tu ON tu.uid = t.transporter_uid
+           LEFT JOIN app.transporter_profiles tp ON tp.uid = t.transporter_uid
+           WHERE true"""
+    ]
+    params = []
+    q_clean = (q or "").strip()
+    if q_clean:
+        like = f"%{q_clean}%"
+        sql.append(
+            "AND (o.reference ILIKE %s OR o.id::text ILIKE %s OR COALESCE(tu.username, '') ILIKE %s "
+            "OR t.pickup_location ILIKE %s OR t.destination ILIKE %s)"
+        )
+        params.extend([like, like, like, like, like])
+    st = (status or "").strip()
+    if st == "delayed":
+        sql.append(
+            "AND t.status IN ('assigned','picked_up','in_transit') "
+            "AND t.scheduled_for IS NOT NULL AND t.scheduled_for < now()"
+        )
+    elif st in ("assigned", "picked_up", "in_transit", "delivered", "cancelled"):
+        sql.append("AND t.status = %s")
+        params.append(st)
+    for val, op in ((date_from, ">="), (date_to, "<=")):
+        if (val or "").strip():
+            try:
+                parsed = date.fromisoformat(str(val).strip())
+                sql.append(f"AND t.created_at::date {op} %s")
+                params.append(parsed)
+            except ValueError:
+                pass
+    sql.append("ORDER BY t.created_at DESC LIMIT %s OFFSET %s")
+    params.extend([lim, off])
+    return db.fetch_all(" ".join(sql), params)
+
+
+def staff_list_transporters(staff, limit=100):
+    if not (roles.has_perm(staff, "transport.view") or roles.has_perm(staff, "transport.assign")):
+        raise Forbidden(_("You do not have permission to view transporters."))
+    lim, _offset = clamp_pagination(limit, 0, default_limit=100, max_limit=100)
+    return db.fetch_all(
+        """SELECT u.uid, u.username, u.display_name, u.verification_status, u.account_status,
+                  tp.vehicle_type, tp.district, tp.state
+           FROM app.users u
+           LEFT JOIN app.transporter_profiles tp ON tp.uid = u.uid
+           WHERE u.role = 'transporter'
+           ORDER BY u.verification_status = 'approved' DESC, u.created_at DESC
+           LIMIT %s""",
+        (lim,),
+    )
+
+
+def staff_reassign_transport(staff, job_id, transporter_username, reason):
+    if not roles.has_perm(staff, "transport.assign"):
+        raise Forbidden(_("You do not have permission to reassign transport."))
+    job_id = parse_uuid(job_id, "job_id")
+    note = (reason or "").strip()[:300]
+    if len(note) < 5:
+        raise ValidationFailed(_("Provide a brief reason for reassigning transport (at least 5 characters)."))
+    t_username = (transporter_username or "").strip().lower()
+    if not t_username:
+        raise ValidationFailed(_("Choose an active transporter username."))
+    t_row = db.fetch_one(
+        "SELECT uid FROM app.users WHERE username = %s AND role = 'transporter' AND account_status = 'active'",
+        (t_username,),
+    )
+    if not t_row:
+        raise NotFound(_("Active transporter with that username was not found."))
+
+    with db.transaction():
+        job = db.fetch_one("SELECT * FROM app.transport_jobs WHERE id = %s FOR UPDATE", (job_id,))
+        if not job:
+            raise NotFound(_("Transport job not found."))
+        if job["status"] in ("delivered", "cancelled"):
+            raise Conflict(_("Delivered or cancelled transport jobs cannot be reassigned."))
+        old_uid = str(job["transporter_uid"] or "")
+        db.execute("UPDATE app.transport_jobs SET transporter_uid = %s WHERE id = %s", (t_row["uid"], job_id))
+        db.execute(
+            "INSERT INTO app.order_events (order_id, event_type, actor_uid, note) VALUES (%s, 'transport_reassigned', %s, %s)",
+            (job["order_id"], staff["uid"], f"Reassigned to {t_username}: {note}"),
+        )
+        audit.record(
+            staff["uid"],
+            "transport.reassign",
+            "transport_job",
+            job_id,
+            {
+                "order_id": str(job["order_id"]),
+                "old_transporter_uid": old_uid,
+                "new_transporter_uid": str(t_row["uid"]),
+                "reason": note,
+            },
+        )
+    order = db.fetch_one("SELECT reference FROM app.orders WHERE id = %s", (job["order_id"],))
+    if order:
+        notify.notify(t_row["uid"], "transport.assigned", {"ref": order["reference"]}, "/transporter/dashboard/")
+    return job_id

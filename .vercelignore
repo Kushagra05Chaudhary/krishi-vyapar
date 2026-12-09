@@ -3,6 +3,7 @@
 !.env.example
 .venv/
 .pgdata/
+staticfiles/
 VERCEL.TXT
 .pytest_cache/
 .ruff_cache/

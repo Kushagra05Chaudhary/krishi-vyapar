@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Offer Inspector" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem">
+  <a class="btn btn-secondary btn-sm" href="/staff/offers/">← {% trans "Offers Console" %}</a>
+  <a class="btn btn-secondary btn-sm" href="/staff/">{% trans "Staff Home" %}</a>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    <h1>{{ offer.crop_name_en }} — {{ offer.district }}</h1>
+    {% include "_badge.html" with status=offer.status %}
+  </div>
+  <dl class="kv">
+    <dt>{% trans "Offer ID" %}</dt><dd>{{ offer.id }}</dd>
+    <dt>{% trans "Farmer" %}</dt><dd>{{ parties.farmer_name }} ({{ parties.farmer_username }})</dd>
+    <dt>{% trans "Buyer" %}</dt><dd>{{ offer.buyer_org|default:parties.buyer_name }} ({{ parties.buyer_username }})</dd>
+    <dt>{% trans "Awaiting" %}</dt><dd>{{ offer.awaiting }}</dd>
+    <dt>{% trans "Linked Listing" %}</dt><dd>{{ offer.listing_id }} ({% if listing %}{{ listing.status }}{% else %}—{% endif %})</dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2>{% trans "Immutable Offer Version History" %}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>{% trans "Version" %}</th><th>{% trans "Side" %}</th><th>{% trans "Quantity & Rate" %}</th><th>{% trans "Est. Net" %}</th><th>{% trans "Payment" %}</th><th>{% trans "Expires" %}</th></tr></thead>
+      <tbody>
+        {% for v in offer.versions %}
+          <tr>
+            <td>v{{ v.version }}</td>
+            <td>{{ v.created_by_side }}</td>
+            <td>{{ v.quantity }} × {{ v.rate_paise|paise }} / {{ v.rate_unit_id }}</td>
+            <td>{{ v.economics.net_paise|paise }}</td>
+            <td>{{ v.payment_method }} ({{ v.payment_due_days }}d)</td>
+            <td>{{ v.expires_at|date:"Y-m-d H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">{% trans "No offer versions recorded." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

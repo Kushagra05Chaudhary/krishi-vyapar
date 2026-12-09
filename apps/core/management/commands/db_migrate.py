@@ -28,6 +28,18 @@ class Command(BaseCommand):
                        applied_at timestamptz NOT NULL DEFAULT now()
                    )"""
             )
+            db.execute("ALTER TABLE app.schema_migrations ENABLE ROW LEVEL SECURITY")
+            db.execute(
+                """DO $$
+                BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+                    EXECUTE 'REVOKE ALL ON TABLE app.schema_migrations FROM anon';
+                  END IF;
+                  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+                    EXECUTE 'REVOKE ALL ON TABLE app.schema_migrations FROM authenticated';
+                  END IF;
+                END $$;"""
+            )
             applied = {r["version"] for r in db.fetch_all("SELECT version FROM app.schema_migrations")}
             for path in sorted(mig_dir.glob("*.sql")):
                 if path.name in applied:

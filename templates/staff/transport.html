@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Transport Console" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Transport & Delivery Console" %}</h1>
+
+<div class="card">
+  <form method="get" class="grid grid-3">
+    <div class="field"><label>{% trans "Order Ref, Transporter, or Location" %}</label><input type="text" name="q" value="{{ filters.q }}"></div>
+    <div class="field">
+      <label>{% trans "Status" %}</label>
+      <select name="status">
+        <option value="">{% trans "All statuses" %}</option>
+        {% for st in statuses %}<option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>{% trans "From Date" %}</label><input type="date" name="date_from" value="{{ filters.date_from }}"></div>
+    <div class="field"><label>{% trans "To Date" %}</label><input type="date" name="date_to" value="{{ filters.date_to }}"></div>
+    <div class="actions"><button type="submit" class="btn btn-primary btn-sm">{% trans "Filter Jobs" %}</button></div>
+  </form>
+</div>
+
+{% if can_assign %}
+  <div class="card">
+    <h2>{% trans "Assign New Transport Job" %}</h2>
+    <form method="post" class="grid grid-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="assign">
+      <div class="field"><label>{% trans "Order ID (UUID)" %}</label><input type="text" name="order_id" required></div>
+      <div class="field"><label>{% trans "Transporter Username" %}</label><input type="text" name="transporter_username"></div>
+      <div class="field"><label>{% trans "Pickup Location" %}</label><input type="text" name="pickup_location" required></div>
+      <div class="field"><label>{% trans "Destination" %}</label><input type="text" name="destination" required></div>
+      <div class="field"><label>{% trans "Vehicle Details" %}</label><input type="text" name="vehicle_details"></div>
+      <div class="actions"><button type="submit" class="btn btn-secondary btn-sm">{% trans "Assign Job" %}</button></div>
+    </form>
+  </div>
+{% endif %}
+
+{% for j in jobs %}
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+      <strong>{{ j.order_reference }} — {{ j.pickup_location }} → {{ j.destination }}</strong>
+      <div>
+        {% include "_badge.html" with status=j.status %}
+        {% include "_badge.html" with status=j.order_status %}
+      </div>
+    </div>
+    <p class="small muted">
+      {% trans "Transporter" %}: {{ j.transporter_name|default:"Unassigned" }} ({{ j.transporter_username|default:"—" }})
+      {% if j.transporter_verification %} · Verification: {{ j.transporter_verification }}{% endif %}
+      · {% trans "Weighments" %}: {{ j.weighment_count }}
+      {% if j.scheduled_for %} · {% trans "Scheduled" %}: {{ j.scheduled_for|date:"Y-m-d H:i" }}{% endif %}
+    </p>
+    {% if can_assign and j.status not in "delivered,cancelled" %}
+      <form method="post" class="actions" style="align-items:flex-end">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reassign">
+        <input type="hidden" name="job_id" value="{{ j.id }}">
+        <div class="field"><label class="small">{% trans "Reassign Transporter Username" %}</label><input type="text" name="transporter_username" required></div>
+        <div class="field" style="flex:1;min-width:200px"><label class="small">{% trans "Intervention Reason" %}</label><input type="text" name="reason" minlength="5" required></div>
+        <button type="submit" class="btn btn-secondary btn-sm">{% trans "Reassign (Audited)" %}</button>
+      </form>
+    {% endif %}
+  </div>
+{% empty %}
+  <div class="card"><p class="muted">{% trans "No transport jobs matched." %}</p></div>
+{% endfor %}
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>{% trans "Registered Transporters" %}</h2>
+    {% for t in transporters %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0">
+        <strong>{{ t.display_name }}</strong> ({{ t.username }}) · {{ t.vehicle_type|default:"—" }} · {{ t.district|default:"—" }}
+        {% include "_badge.html" with status=t.verification_status %}
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No transporters registered." %}</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>{% trans "Recent Transport Audits" %}</h2>
+    {% for ev in recent_events %}
+      <div style="border-bottom:1px solid var(--border);padding:0.4rem 0" class="small">
+        {{ ev.created_at|date:"Y-m-d H:i" }} · <strong>{{ ev.action }}</strong> · {{ ev.entity_id }}
+      </div>
+    {% empty %}
+      <p class="muted small">{% trans "No recent transport audit events." %}</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="actions">
+  {% if offset > 0 %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&status={{ filters.status|urlencode }}&date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&offset={{ prev_offset }}&limit={{ limit }}">← {% trans "Previous" %}</a>{% endif %}
+  {% if next_offset %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&status={{ filters.status|urlencode }}&date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&offset={{ next_offset }}&limit={{ limit }}">{% trans "Next" %} →</a>{% endif %}
+</div>
+{% endblock %}

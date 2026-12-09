@@ -9,7 +9,7 @@ from apps.notifications import services as notify
 from apps.profiles import services as profiles
 from services import db
 from services.errors import Conflict, Forbidden, NotFound, ValidationFailed
-from services.ids import new_id
+from services.ids import new_id, parse_uuid
 
 TICKET_CATEGORIES = ("account", "listing", "offer", "order", "payment", "other")
 TICKET_STATUSES = ("open", "in_progress", "resolved", "closed")
@@ -26,11 +26,12 @@ def create_ticket(user, category, subject, body):
     if len(subj) < 3 or len(subj) > 150 or len(text) < 3 or len(text) > 3000:
         raise ValidationFailed(_("Enter a subject (3-150 chars) and details (3-3000 chars)."))
     tid = new_id()
-    db.execute(
-        "INSERT INTO app.support_tickets (id, uid, category, subject, body) VALUES (%s, %s, %s, %s, %s)",
-        (tid, user["uid"], category, subj, text),
-    )
-    audit.record(user["uid"], "support_ticket.create", "support_ticket", tid, {"category": category})
+    with db.transaction():
+        db.execute(
+            "INSERT INTO app.support_tickets (id, uid, category, subject, body) VALUES (%s, %s, %s, %s, %s)",
+            (tid, user["uid"], category, subj, text),
+        )
+        audit.record(user["uid"], "support_ticket.create", "support_ticket", tid, {"category": category})
     return get_ticket(user, tid)
 
 
@@ -54,6 +55,7 @@ def list_tickets(user, status=None, limit=50):
 
 
 def get_ticket(user, ticket_id):
+    ticket_id = parse_uuid(ticket_id, "ticket_id")
     t = db.fetch_one(
         """SELECT t.*, u.username, u.display_name FROM app.support_tickets t
            JOIN app.users u ON u.uid = t.uid WHERE t.id = %s""",
@@ -76,10 +78,11 @@ def reply_ticket(user, ticket_id, body):
     text = (body or "").strip()
     if not text or len(text) > 3000:
         raise ValidationFailed(_("Enter a reply (1-3000 characters)."))
-    db.execute("INSERT INTO app.ticket_replies (ticket_id, author_uid, body) VALUES (%s, %s, %s)",
-               (ticket_id, user["uid"], text))
-    db.execute("UPDATE app.support_tickets SET updated_at = now() WHERE id = %s", (ticket_id,))
-    audit.record(user["uid"], "support_ticket.reply", "support_ticket", ticket_id)
+    with db.transaction():
+        db.execute("INSERT INTO app.ticket_replies (ticket_id, author_uid, body) VALUES (%s, %s, %s)",
+                   (ticket_id, user["uid"], text))
+        db.execute("UPDATE app.support_tickets SET updated_at = now() WHERE id = %s", (ticket_id,))
+        audit.record(user["uid"], "support_ticket.reply", "support_ticket", ticket_id)
     if str(user["uid"]) != str(t["uid"]):
         notify.notify(t["uid"], "support.reply", {}, f"/support/{ticket_id}/")
 
@@ -87,13 +90,15 @@ def reply_ticket(user, ticket_id, body):
 def update_ticket_status(staff, ticket_id, status):
     if not roles.has_perm(staff, "support.manage"):
         raise Forbidden(_("Only support staff can update ticket status."))
+    ticket_id = parse_uuid(ticket_id, "ticket_id")
     if status not in TICKET_STATUSES:
         raise ValidationFailed(_("Invalid ticket status."))
-    n = db.execute("UPDATE app.support_tickets SET status = %s, assigned_to = %s, updated_at = now() WHERE id = %s",
-                   (status, staff["uid"], ticket_id))
-    if not n:
-        raise NotFound(_("Support ticket not found."))
-    audit.record(staff["uid"], "support_ticket.status", "support_ticket", ticket_id, {"status": status})
+    with db.transaction():
+        n = db.execute("UPDATE app.support_tickets SET status = %s, assigned_to = %s, updated_at = now() WHERE id = %s",
+                       (status, staff["uid"], ticket_id))
+        if not n:
+            raise NotFound(_("Support ticket not found."))
+        audit.record(staff["uid"], "support_ticket.status", "support_ticket", ticket_id, {"status": status})
 
 
 # ------------------------------------------------------------------ disputes (FR-058, FR-074)
@@ -106,6 +111,7 @@ def _can_access_order_dispute(user, order) -> bool:
 
 
 def open_dispute(user, order_id, category, description):
+    order_id = parse_uuid(order_id, "order_id")
     if category not in DISPUTE_CATEGORIES:
         raise ValidationFailed(_("Choose a dispute category."))
     desc = (description or "").strip()
@@ -141,6 +147,7 @@ def open_dispute(user, order_id, category, description):
 
 
 def get_dispute(user, dispute_id):
+    dispute_id = parse_uuid(dispute_id, "dispute_id")
     d = db.fetch_one(
         """SELECT d.*, o.reference AS order_reference, o.farmer_uid, o.buyer_uid, o.status AS order_status,
                   u.username AS raised_by_username
@@ -189,15 +196,17 @@ def add_dispute_note(user, dispute_id, body):
     text = (body or "").strip()
     if not text or len(text) > 3000:
         raise ValidationFailed(_("Enter a note (1-3000 characters)."))
-    db.execute("INSERT INTO app.dispute_notes (dispute_id, author_uid, body) VALUES (%s, %s, %s)",
-               (dispute_id, user["uid"], text))
-    db.execute("UPDATE app.disputes SET updated_at = now() WHERE id = %s", (dispute_id,))
-    audit.record(user["uid"], "dispute.note", "dispute", dispute_id)
+    with db.transaction():
+        db.execute("INSERT INTO app.dispute_notes (dispute_id, author_uid, body) VALUES (%s, %s, %s)",
+                   (dispute_id, user["uid"], text))
+        db.execute("UPDATE app.disputes SET updated_at = now() WHERE id = %s", (dispute_id,))
+        audit.record(user["uid"], "dispute.note", "dispute", dispute_id)
 
 
 def resolve_dispute(staff, dispute_id, status, resolution, final_order_status=None):
     if not roles.has_perm(staff, "dispute.manage"):
         raise Forbidden(_("Only authorised dispute officers can resolve disputes."))
+    dispute_id = parse_uuid(dispute_id, "dispute_id")
     if status not in ("under_review", "resolved", "rejected"):
         raise ValidationFailed(_("Invalid dispute status."))
     if status in ("resolved", "rejected") and len((resolution or "").strip()) < 5:

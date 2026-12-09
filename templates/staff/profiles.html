@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load i18n ftm %}
+{% block title %}{% trans "Profile Directory" %}{% endblock %}
+{% block content %}
+<div class="actions" style="margin-top:0;margin-bottom:1rem"><a class="btn btn-secondary btn-sm" href="/staff/">← {% trans "Staff Home" %}</a></div>
+<h1>{% trans "Marketplace Profile Directory" %}</h1>
+
+<div class="card">
+  <form method="get" class="grid grid-3">
+    <div class="field"><label>{% trans "Username, Name, District, or Org" %}</label><input type="text" name="q" value="{{ filters.q }}"></div>
+    <div class="field">
+      <label>{% trans "Role" %}</label>
+      <select name="role">
+        <option value="">{% trans "All roles" %}</option>
+        {% for code, lbl in roles_choices %}<option value="{{ code }}" {% if filters.role == code %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>{% trans "Verification" %}</label>
+      <select name="verification">
+        <option value="">{% trans "All states" %}</option>
+        {% for s in states %}<option value="{{ s }}" {% if filters.verification == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="actions"><button type="submit" class="btn btn-primary btn-sm">{% trans "Filter Profiles" %}</button></div>
+  </form>
+</div>
+
+<div class="card table-wrap">
+  <table>
+    <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Email</th><th>District / Org</th><th>Verification</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for p in profiles %}
+        <tr>
+          <td>{{ p.username }}</td>
+          <td>{{ p.display_name }}</td>
+          <td>{{ p.role|role_label }}</td>
+          <td>{{ p.email_masked }}</td>
+          <td>{{ p.buyer_org|default:p.district|default:"—" }}{% if p.state %} · {{ p.state }}{% endif %}</td>
+          <td>{% include "_badge.html" with status=p.verification_status %}</td>
+          <td><a class="btn btn-secondary btn-sm" href="/staff/profiles/{{ p.uid }}/">{% trans "Inspect" %}</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="muted">{% trans "No profiles matched." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="actions">
+  {% if offset > 0 %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&role={{ filters.role|urlencode }}&verification={{ filters.verification|urlencode }}&offset={{ prev_offset }}&limit={{ limit }}">← {% trans "Previous" %}</a>{% endif %}
+  {% if next_offset %}<a class="btn btn-secondary btn-sm" href="?q={{ filters.q|urlencode }}&role={{ filters.role|urlencode }}&verification={{ filters.verification|urlencode }}&offset={{ next_offset }}&limit={{ limit }}">{% trans "Next" %} →</a>{% endif %}
+</div>
+{% endblock %}
