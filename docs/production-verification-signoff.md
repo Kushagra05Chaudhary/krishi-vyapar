@@ -1,6 +1,6 @@
 # Krishi Vyapar — Production Baseline Verification Sign-Off Addendum
 
-> **Documentation-Only Boundary & Attestation:** This addendum records the reported Production verification outputs against [production-baseline-verification-plan.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-baseline-verification-plan.md) and the project owner's explicit operational sign-off decisions. **No Production changes were performed** while preparing this document: no connection to Supabase was opened, no SQL was executed, no migrations were applied, no environment variables were modified, no application code or migration files were altered, and no Git commit, push, or Vercel deployment occurred.
+> **Documentation-Only Boundary & Evidence Attribution:** This addendum records: (a) the `0001_init.sql` Production baseline verification outputs against [production-baseline-verification-plan.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-baseline-verification-plan.md), (b) the project owner's explicit operational sign-off decisions (`V8` acceptance and backup/PITR waiver), and (c) **owner-reported** Production SQL Editor execution and `P1`–`P3` verification outputs for [0002_revoked_sessions.sql](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/supabase/migrations/0002_revoked_sessions.sql) per [production-migration-0002-runbook.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-migration-0002-runbook.md). **Antigravity did not independently connect to Supabase, execute SQL, run migrations, alter environment variables, modify application code/SQL files, or commit/push/merge/deploy.**
 
 ---
 
@@ -10,7 +10,7 @@ The following results were reported from executing the read-only verification pr
 
 | Check | Scope | Reported Result | Summary of Verified Evidence |
 |---|---|---|---|
-| **V0a / V0b** | Migration history & state classification | **State A** | `app.schema_migrations` exists and already contains `0001_init.sql` (`0002_revoked_sessions.sql` not yet applied). |
+| **V0a / V0b** | Migration history & state classification (baseline check) | **State A** | `app.schema_migrations` existed and contained `0001_init.sql` prior to `0002` execution (`0002_revoked_sessions.sql` subsequently applied and recorded on `2026-12-09`; see Section 4). |
 | **V1** | Schema `app`, 38 baseline tables & relation types | **PASS** | All `38` expected ordinary tables present; zero unexpected tables, partitioned relations, views, materialized views, foreign tables, or unlogged tables. |
 | **V2** | Exhaustive column parity (`pg_attribute` / `pg_attrdef`) | **PASS** | All `325` columns matched on name, data type, nullability, default presence, normalized default expression, and non-generated/non-identity status (`0` mismatches). |
 | **V3a** | PK (`38`), UNIQUE (`10`), FK (`69`) constraints | **PASS** | `38` PKs, `10` UNIQUE constraints, and `69` FKs verified with target schema `app`, `convalidated = true`, non-deferrable, local scope, `NO ACTION`, and `MATCH SIMPLE`. |
@@ -61,33 +61,53 @@ Under the three-stage verification model in [production-baseline-verification-pl
 - **Classification Clarification:**
   - In [production-migration-safety-assessment.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-migration-safety-assessment.md#L141-L147), **State A** denotes an existing database where `app.schema_migrations` exists, `'0001_init.sql'` is already recorded, and the baseline schema passes verification. *(Note: `V0a` in `production-baseline-verification-plan.md` routes an existing `app.schema_migrations` table via `RUN_V0B_TO_CLASSIFY_STATE_B_OR_D` to `V0b`; inspecting `V0b` confirmed `'0001_init.sql'` is present, establishing **State A** rather than State B or State C.)*
 - **Operational Consequence:**
-  - `app.schema_migrations` already tracks `'0001_init.sql'` as applied.
-  - **`0001_init.sql` MUST NOT be rerun** (its DDL lacks `IF NOT EXISTS` / `OR REPLACE` and will fail on existing objects) and **MUST NOT be inserted/marked applied again** (no manual baseline-adoption step is required).
-  - Comparing against [supabase/migrations/](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/supabase/migrations) (`0001_init.sql`, `0002_revoked_sessions.sql`), the sole pending migration is **[0002_revoked_sessions.sql](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/supabase/migrations/0002_revoked_sessions.sql)**.
+  - `app.schema_migrations` already tracked `'0001_init.sql'` as applied.
+  - **`0001_init.sql` MUST NOT be rerun** (its DDL lacks `IF NOT EXISTS` / `OR REPLACE` and will fail on existing objects) and **MUST NOT be inserted/marked applied again**.
+  - On `2026-12-09`, **[0002_revoked_sessions.sql](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/supabase/migrations/0002_revoked_sessions.sql)** transitioned from **pending** to **applied and verified (owner-reported SQL Editor evidence; not independently queried by Antigravity)** — see Section 4A below.
 
 ---
 
-## 5. Remaining Risks & Conditions Before Applying `0002_revoked_sessions.sql`
+## 4A. Migration `0002_revoked_sessions.sql` Execution & Post-Migration Sign-Off (Owner-Reported)
 
-Before executing `0002_revoked_sessions.sql` during a future authorized maintenance window, confirm the following remaining conditions and unverified boundaries:
+> **Evidence Limitation:** The results below are **owner-reported Supabase SQL Editor outputs** from executing [production-migration-0002-runbook.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-migration-0002-runbook.md). Antigravity did **not** connect to Production Supabase or independently query live Production tables.
 
-1. **Migration-Before-Deploy Ordering:**
-   - Apply `0002_revoked_sessions.sql` to Production **before** pushing/deploying application code that queries `app.revoked_sessions`, so live traffic never encounters `relation "app.revoked_sessions" does not exist`.
-2. **Target Environment Confirmation & Backup Waiver Acceptance:**
-   - Verify the target `DATABASE_URL` / Supabase SQL Editor project is the exact intended Production instance before executing any DDL.
-   - Re-confirm owner acceptance of **`OWNER-ACCEPTED BACKUP WAIVER — NOT VERIFIED`** immediately prior to execution (acknowledging no tested recovery path exists if the current database contents turn out to have unexpected value).
-3. **Ensure `app.schema_migrations` Hardening & Post-0002 Read-Only Verification:**
-   - Whether applied via `manage.py db_migrate` (which skips `0001_init.sql`, applies `0002_revoked_sessions.sql` transactionally, and records `'0002_revoked_sessions.sql'`) or inside a single `BEGIN; ... COMMIT;` SQL Editor transaction, verify afterward (read-only) that:
-     - `app.revoked_sessions` exists with `revoked_sessions_expires_idx`, `ENABLE ROW LEVEL SECURITY`, `0` policies, and `0` `anon`/`authenticated` grants;
-     - `app.schema_migrations` retains `ENABLE ROW LEVEL SECURITY`, `0` policies, `0` `anon`/`authenticated` grants, and records both `'0001_init.sql'` and `'0002_revoked_sessions.sql'`.
+- **Migration Status:** **Applied and verified (owner-reported)**
+- **Migration File:** `0002_revoked_sessions.sql`
+- **Execution Date:** `2026-12-09` (Production Supabase SQL Editor, Method A `BEGIN; ... COMMIT;` wrapper)
+- **Execution Result:** Success (no rows returned)
+- **Recorded `applied_at` in `app.schema_migrations`:** `2026-12-09 13:44:11.28245+00`
+
+| Post-Migration Check | Reported Result | Summary of Owner-Reported Evidence |
+|---|---|---|
+| **P1** | **PASS** | `app.revoked_sessions` table structure, columns, PK/length constraints, `revoked_sessions_expires_idx` index, and RLS verified. |
+| **P2** | **PASS** | Zero effective privilege leaks (`has_table_privilege`), zero direct ACL leaks, and zero `PUBLIC` ACL leaks (`anon`, `authenticated`, `PUBLIC`). |
+| **P3** | **PASS** | `app.schema_migrations` RLS enabled, zero policies, and exact migration history containing `0001_init.sql` and `0002_revoked_sessions.sql` (`applied_at = 2026-12-09 13:44:11.28245+00`). |
+
+### Additional Owner-Reported Pre-Cutover Confirmations
+- Production `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` have been configured in Vercel and their values confirmed by the owner *(values intentionally omitted from documentation)*.
+- Vercel Preview deployment (`preview/hardening-review`) and public read-only smoke tests passed.
+- Backup/PITR status remains **`OWNER-ACCEPTED BACKUP WAIVER — NOT VERIFIED`** (Section 3); no backup or PITR recovery test is claimed.
+
+---
+
+## 5. Remaining Risks & Pre-Cutover / Post-Cutover Boundaries
+
+With `0002_revoked_sessions.sql` reported as applied and verified (`P1`–`P3 = PASS`), note the following remaining boundaries:
+
+1. **Evidence Independence Limitation:**
+   - `0002_revoked_sessions.sql` execution (`2026-12-09 13:44:11.28245+00`) and `P1`–`P3 = PASS` are documented from owner-reported SQL Editor results and have not been independently queried by Antigravity.
+2. **Backup Waiver Risk (`OWNER-ACCEPTED BACKUP WAIVER — NOT VERIFIED`):**
+   - No Production backup or PITR recovery point has been verified; the owner accepts the risk of unrecoverable data loss or rebuild downtime prior to the planned database replacement.
+3. **Production Deployment & Post-Cutover Verification:**
+   - Merging `preview/hardening-review` into `master` (or promoting to Production) must still be followed by Production smoke tests (`/`, `/api/v1/health/`, `/static/js/app.js`, login, logout, and revoked-JWT rejection) and log monitoring for `500`/`503`.
 4. **Unverified Runtime & Non-`app`-DDL Items (Outside Static Baseline Verification Scope):**
    - **Sequence Watermarks:** Runtime `last_value` / `is_called` vs. `MAX(id)` on the `11` `bigserial` tables was not verified by V6; stale sequence values can cause duplicate-key `INSERT` errors if data was imported without `setval()`.
    - **Physical / Collation Details:** Index tablespaces, `indisclustered`, index bloat, physical B-tree integrity (`amcheck`), and OS glibc/ICU collation-version consistency were not verified by V5.
-   - **Seed Data & Auth Alignment:** Reference catalog rows (`crops`, `units`, `varieties`, `quality_grades`, `markets`), admin user provisioning, Supabase `auth.users` <-> `app.users(uid)` consistency, Supabase Auth redirect URLs/JWT configuration, non-`app` schemas (`public`, `auth`, `storage`), and Vercel environment variables sit outside `0001_init.sql` schema verification and must be validated separately before Production cutover.
+   - **Seed Data & Auth Alignment:** Reference catalog rows (`crops`, `units`, `varieties`, `quality_grades`, `markets`), admin user provisioning, Supabase `auth.users` <-> `app.users(uid)` consistency, Supabase Auth redirect URLs/JWT configuration, and non-`app` schemas (`public`, `auth`, `storage`) sit outside `0001_init.sql` schema verification and must be validated separately.
 
 ---
 
 ## 6. No-Changes Attestation
 
-- **No Production changes were performed** as part of preparing this sign-off addendum.
-- Specifically: no Supabase database connection was made, no SQL queries or migrations were executed, no records were inserted into `app.schema_migrations`, no environment variables were changed, and no Git commits, pushes, or deployments were executed.
+- **No Production or repository code/SQL/env changes were performed by Antigravity** while updating this sign-off addendum.
+- Specifically: no Supabase database connection was made, no SQL queries or migrations were executed, no environment variables were changed, and no Git commits, pushes, merges, or deployments were executed.

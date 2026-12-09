@@ -18,8 +18,8 @@
 
 ### Previously Verified Production Facts (From Read-Only Baseline Verification & Sign-Off)
 Per [production-verification-signoff.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-verification-signoff.md):
-- **Migration State:** **State A** — `app.schema_migrations` exists in Production and already records `0001_init.sql`.
-- **Pending Migration:** `0002_revoked_sessions.sql` is the **sole** pending migration. `0001_init.sql` **must never be rerun or manually recorded again**.
+- **Migration State:** **State A** — `app.schema_migrations` exists in Production and already records `0001_init.sql` (and now `0002_revoked_sessions.sql`).
+- **`0002_revoked_sessions.sql` Status:** **Applied and verified (owner-reported SQL Editor evidence; not independently queried by Antigravity)** — executed on `2026-12-09` with `app.schema_migrations.applied_at = 2026-12-09 13:44:11.28245+00` and **`P1: PASS`**, **`P2: PASS`**, **`P3: PASS`**. See [production-verification-signoff.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-verification-signoff.md) for the detailed evidence record. `0001_init.sql` **must never be rerun or manually recorded again**.
 - **Baseline Schema Checks:** `V1`–`V7` and `V9` passed (`38` tables, `325` columns, `38` PKs, `10` UNIQUEs, `69` FKs, `66` manually reviewed `CHECK` expressions, `2` trigger functions, `3` triggers, `48` constraint-backed + `29` secondary indexes, `11` sequences, RLS enabled with `0` policies on all `38` tables and `app.schema_migrations`, and `pg_default_acl` clean).
 - **V8 Security Hold Acceptance:** Project owner accepted PostgreSQL's default `PUBLIC EXECUTE` ACL on `app.forbid_mutation()` and `app.forbid_snapshot_change()`; zero other privilege leaks or missing client roles were reported.
 - **Backup / PITR Status:** **`OWNER-ACCEPTED BACKUP WAIVER — NOT VERIFIED`**. No Production backup has been verified as present, and no restore or PITR test has been verified.
@@ -418,10 +418,16 @@ If any statement inside Section 7 fails:
 
 ---
 
-## 12. Explicit Authorization Checkpoint
+## 12. Migration Status & Authorization Checkpoint
 
-- **Current Status:** Runbook prepared and verified locally; **waiting for explicit user/owner authorization**.
-- **Not Executed Yet:**
-  - Migration `0002_revoked_sessions.sql` has **not** been applied to Production or Preview.
-  - Vercel Dashboard settings have **not** been modified or inspected live.
-  - No Git commit, Git push, or Vercel deployment has been performed.
+- **Production Migration `0002_revoked_sessions.sql` Status:** **Applied and verified (owner-reported SQL Editor evidence; not independently queried by Antigravity)**.
+  - **Owner-Reported Execution Date:** `2026-12-09` (Method A SQL Editor wrapper, `Success, no rows returned`).
+  - **Recorded `applied_at` in `app.schema_migrations`:** `2026-12-09 13:44:11.28245+00`.
+  - **Post-Migration Verification:** **`P1: PASS`**, **`P2: PASS`**, **`P3: PASS`**.
+  - **Detailed Evidence Record:** [production-verification-signoff.md](file:///c:/Users/kushc/OneDrive/Desktop/Farmer%20to%20market/docs/production-verification-signoff.md).
+- **Preserved Safety Boundaries:**
+  - Backup/PITR remains **`OWNER-ACCEPTED BACKUP WAIVER — NOT VERIFIED`**.
+  - `0001_init.sql` must never be rerun or manually recorded again.
+  - Do not drop `app.revoked_sessions` on application rollback.
+- **Not Performed by Antigravity (Awaiting Explicit Authorization for Production Cutover):**
+  - Antigravity has **not** connected to Production Supabase, executed SQL, run migrations, changed environment variables, committed, pushed `master`, merged branches, or deployed to Production.
